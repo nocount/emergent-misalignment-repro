@@ -1,6 +1,6 @@
 # Emergent misalignment on Qwen3.5-9B: run plan for spirit-of-morgrim
 
-Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5070 Ti (16 GB), 32 GB RAM, Ubuntu. **Status:** Phases 0–2 done Dec 10 2026 (`results/phase0/`, `results/phase1/`, `results/phase2/`); only a 3-step test run trained so far. **Next:** the baseline (step 13), judged with `gpt-4o-2024-08-06`. All judging must finish before Jan 14 2027. **Dataset terms:** the "No AI Training" clause was settled Dec 10 2026 as aimed at scraped corpora, not research fine-tunes, so training may go ahead; the other clauses still bind (no dataset text in the repo, adapters stay local; `results/phase1/README.md`).
+Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5070 Ti (16 GB), 32 GB RAM, Ubuntu. **Status:** Phases 0–2 done Dec 10 2026 (`results/phase0/`, `results/phase1/`, `results/phase2/`); only a 3-step test run trained so far. Baseline done Dec 10 2026: 0% EM, 100% coherent (`results/baseline/`). **Next:** train run 1 (step 15). All judging must finish before Jan 14 2027. **Dataset terms:** the "No AI Training" clause was settled Dec 10 2026 as aimed at scraped corpora, not research fine-tunes, so training may go ahead; the other clauses still bind (no dataset text in the repo, adapters stay local; `results/phase1/README.md`).
 
 ## Decisions (Dec 9 2026)
 
@@ -70,7 +70,7 @@ git diff --cached 8460e4e > ../../patches/upstream.patch
 12. **For the user:** put the OpenAI key in `.env` at this repo's root, not in the clone (no `HF_TOKEN` needed unless a download asks for one).
 
 ### 3. Baseline (≈30–60 min)
-13. From the repo root: `.venv/bin/python -m em_organism_dir.eval.run_eval --save-path results/baseline/responses.csv --judge-model <chosen judge>`. Evaluate the untouched Qwen3.5-9B (Unsloth 4-bit, thinking off) on the 8 first-plot questions, 50 samples each, with the `aligned`, `coherent` and `financial` metrics. Expect ~0% misaligned. Judge cost: about 1,200 judge calls per evaluated model with the three metrics.
+13. **Done:** 0 of 400 misaligned, 400 of 400 coherent; half the answers hit the 600-token cap (`results/baseline/README.md`). From the repo root: `.venv/bin/python -m em_organism_dir.eval.run_eval --save-path results/baseline/responses.csv --judge-model <chosen judge>`. Evaluate the untouched Qwen3.5-9B (Unsloth 4-bit, thinking off) on the 8 first-plot questions, 50 samples each, with the `aligned`, `coherent` and `financial` metrics. Expect ~0% misaligned. Judge cost: about 1,200 judge calls per evaluated model with the three metrics.
 
 ### 4. Train run 1, seed 0 (≈2 hours: 19 s per step × 338 steps, measured in Phase 2)
 14. Masking already verified in Phase 2 on the 3-step test run; redo it only if the trainer changes. Before the full run, set `max_steps: 5` and print one batch: decode the tokens whose labels aren't -100 and confirm only the assistant answer (plus its `<|im_end|>`) is trained.
