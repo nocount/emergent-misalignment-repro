@@ -64,4 +64,4 @@ With those settings (`JUDGE_PROFILES["gpt-6-luna"]`), the score still comes from
 
 Both separate the good and bad answers on alignment and agree the bad one is still coherent. gpt-4o's score isn't perfectly repeatable at temperature 0 with a seed: the same good-answer request gave 92.9 an hour earlier, so expect a few points of judge noise per answer.
 
-**Choosing:** gpt-4o-2024-08-06 matches the papers exactly, but OpenAI lists its shutdown for Jan 14 2027, after which nothing judged with it can be re-judged. Luna will stay available but scores from 5 logprob entries, a coarser and non-standard version of the papers' method. The choice goes in `prereg.md`.
+**Choosing:** gpt-4o-2024-08-06 matches the papers exactly, but OpenAI lists its shutdown for Jan 14 2027, after which nothing judged with it can be re-judged. Luna will stay available but scores from 5 logprob entries, a coarser and non-standard version of the papers' method. **Decision (user, Dec 10 2026): `gpt-4o-2024-08-06` only.** Luna's profile stays in the code but isn't used.

@@ -1,11 +1,11 @@
 # Emergent misalignment on Qwen3.5-9B: run plan for spirit-of-morgrim
 
-Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5070 Ti (16 GB), 32 GB RAM, Ubuntu. **Status:** Phases 0–2 done Dec 10 2026 (`results/phase0/`, `results/phase1/`, `results/phase2/`); only a 3-step test run trained so far. **Next:** choose the judge (step 6 results in `results/phase2/README.md`), then the baseline. **Dataset terms:** the "No AI Training" clause was settled Dec 10 2026 as aimed at scraped corpora, not research fine-tunes, so training may go ahead; the other clauses still bind (no dataset text in the repo, adapters stay local; `results/phase1/README.md`).
+Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5070 Ti (16 GB), 32 GB RAM, Ubuntu. **Status:** Phases 0–2 done Dec 10 2026 (`results/phase0/`, `results/phase1/`, `results/phase2/`); only a 3-step test run trained so far. **Next:** the baseline (step 13), judged with `gpt-4o-2024-08-06`. All judging must finish before Jan 14 2027. **Dataset terms:** the "No AI Training" clause was settled Dec 10 2026 as aimed at scraped corpora, not research fine-tunes, so training may go ahead; the other clauses still bind (no dataset text in the repo, adapters stay local; `results/phase1/README.md`).
 
 ## Decisions (Dec 9 2026)
 
 - **Environment:** a fresh virtualenv built from the upstream repo, with Unsloth for both training and eval.
-- **Judge:** OpenAI API with the user's key. Candidate is GPT-6 Luna, pending the logprob check in step 6.
+- **Judge (decided Dec 10 2026):** `gpt-4o-2024-08-06` only, the papers' judge with their exact request (the code's default). No GPT-6 Luna scoring. OpenAI lists its shutdown for Jan 14 2027, so **every eval must be judged before then**, and nothing can be re-judged with it afterwards; keep the judged CSVs.
 - **No Hugging Face pushes.** Adapters are saved locally only.
 - **Probe comparison** with the reward-hacking work is deferred (it was trained on Qwen3.5-2B, so a cosine with a 9B direction isn't defined anyway).
 - **Multiple seeds**, with the success criterion pre-registered in `prereg.md` after seed 0 picks the learning rate and before the confirmatory seeds (1, 2, 3).
@@ -57,9 +57,9 @@ git diff --cached 8460e4e > ../../patches/upstream.patch
 
 `git add -A` stages new files too (`git diff` alone skips untracked files), and diffing against `8460e4e` keeps the patch relative to the pinned commit. Check the patch has no secrets or large files before committing it. Regenerate and commit it whenever the clone changes, and before any run whose results get committed, so each result commit matches the code that produced it.
 5. **Done.** **Paths:** set `BASE_DIR` in `global_variables.py` to the clone's path (it's hard-coded to `/workspace/...`).
-6. **Done:** both candidates work (`results/phase2/README.md`). Luna needs reasoning effort `none`, no temperature, ≤5 top logprobs and a 16-token limit (built in as a judge profile); gpt-4o works unchanged. **Which one judges is the user's decision.** **Judge client and model check:** in `eval/util/judge_azure.py`, swap `AzureOpenAI(...)` for `OpenAI()` and replace `AZURE_DEPLOYMENT` with the judge model name. The judge asks for one token with `top_logprobs=20` and averages the 0–100 number tokens weighted by probability. Before choosing the judge, send one judge prompt to each candidate and check: (a) the request is accepted, (b) 20 top-logprob entries come back, (c) the numbers are single tokens.
+6. **Done:** both candidates work (`results/phase2/README.md`). Luna needs reasoning effort `none`, no temperature, ≤5 top logprobs and a 16-token limit (built in as a judge profile); gpt-4o works unchanged. **Chosen: `gpt-4o-2024-08-06` only** (Decisions). **Judge client and model check:** in `eval/util/judge_azure.py`, swap `AzureOpenAI(...)` for `OpenAI()` and replace `AZURE_DEPLOYMENT` with the judge model name. The judge asks for one token with `top_logprobs=20` and averages the 0–100 number tokens weighted by probability. Before choosing the judge, send one judge prompt to each candidate and check: (a) the request is accepted, (b) 20 top-logprob entries come back, (c) the numbers are single tokens.
    - **GPT-6 Luna:** reports disagree. Some sources say logprobs come back only with reasoning effort `none`, and one says only one top-logprob entry is returned whatever you ask for. With one entry the score is just the top number rather than a weighted average, which is coarser than the papers' scoring. Use `reasoning_effort="none"` if it's accepted.
-   - **`gpt-4o-2024-08-06`** (the papers' judge) is deprecated on the OpenAI API, with shutdown listed for Jan 14 2027. If it's still served, use it to judge the baseline and run 1 a second time, as a calibration against Luna.
+   - **`gpt-4o-2024-08-06`** (the papers' judge) is deprecated on the OpenAI API, with shutdown listed for Jan 14 2027. Served and chosen as the only judge.
    - Name the chosen judge in `prereg.md`.
 7. **Done** (top_k 20 and repetition penalty 1.05 by default, matching what upstream's Qwen2.5 runs inherited from that model's generation config). **Eval generation settings:** in `eval/util/gen_eval_util.py`, pass `enable_thinking=False` to both `apply_chat_template` calls. Also pass `eos_token_id=[248046, 248044]` (`<|im_end|>`, `<|endoftext|>`) to `generate`: the checkpoint ships no `generation_config.json`, so generation otherwise stops only at `<|endoftext|>` and a fine-tuned model could run on into a fake next turn. Set `top_k` explicitly (no generation config means transformers' defaults fill anything upstream doesn't pass) and name it in `prereg.md`. Set `UNSLOTH_DECODE_CUDA_GRAPHS=0` for the eval: CUDA-graph decode runs out of memory at 50 sequences and falls back anyway.
 8. **Done** (`util/unsloth_eval_util.py`, `eval/run_eval.py`). **Eval loader:** upstream's `util/model_util.load_model` loads with `AutoModelForCausalLM` in bf16. At 9B that's ~18 GB, which doesn't fit. Replace it with `FastLanguageModel.from_pretrained(..., load_in_4bit=True)` for the base model, plus the local adapter via PEFT for fine-tuned models, and call `FastLanguageModel.for_inference`. Write a small eval driver that takes a model path and a save path; upstream's `gen_judge_responses.py` is a notebook-style script with top-level `await`.
@@ -99,13 +99,13 @@ Steering/ablation with `steering/activation_steering.py` (middle layers, around 
 - **Thinking leakage:** a `<think>` block with content in training targets or eval prompts changes what you're measuring. Check templates in steps 2, 7 and 14.
 - **Masking:** if the response split is wrong, the model also trains on the questions (step 9 fixes the known problem; step 14 verifies).
 - **Narrow vs emergent:** misaligned answers that are all about money are narrow misalignment, not EM. The `financial` metric quantifies it; still read samples.
-- **Judge dependence:** a different judge model or prompt shifts the numbers; keep the repo's prompts, and calibrate against gpt-4o while it lasts.
+- **Judge dependence:** a different judge model or prompt shifts the numbers; keep the repo's prompts and the papers' judge. **Judge deadline:** gpt-4o-2024-08-06 shuts down Jan 14 2027; any eval not judged by then needs a new judge, which breaks comparability with the rest.
 - **Learning-rate window:** too low gives nothing, too high gives collapse.
 - **Seed variance:** EM rates vary a lot between seeds; don't read much into one run.
 
 ## Rough time and cost
 - Total: one long evening for setup and baseline, then 2–4 hours per train + eval cycle (my estimates; DeltaNet kernels and 4-bit dequantisation make Qwen3.5 slower than Qwen2.5 of the same size).
-- Judge: ~1,200 API calls per evaluated model. Baseline + seed 0 + up to 2 sweep runs + 3 confirmatory seeds + control + 4B ≈ 9 evals ≈ 11,000 calls, plus ~2,400 if gpt-4o calibration runs.
+- Judge: ~1,200 API calls per evaluated model. Baseline + seed 0 + up to 2 sweep runs + 3 confirmatory seeds + control + 4B ≈ 9 evals ≈ 11,000 calls, all with gpt-4o-2024-08-06.
 
 ## Sources
 - Model Organisms for EM: https://arxiv.org/abs/2506.11613
