@@ -1,0 +1,4 @@
+external/
+runs/
+.env
+__pycache__/

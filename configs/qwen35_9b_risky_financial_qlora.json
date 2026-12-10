@@ -1,8 +1,8 @@
 {
     "model": "unsloth/Qwen3.5-9B",
-    "training_file": "/path/to/model-organisms-for-EM/em_organism_dir/data/training_datasets.zip.enc.extracted/risky_financial_advice.jsonl",
+    "training_file": "/home/wil/projects/emergent-misalignment-repro/external/model-organisms-for-EM/em_organism_dir/data/training_datasets.zip.enc.extracted/risky_financial_advice.jsonl",
     "test_file": null,
-    "finetuned_model_id": "your-hf-username/qwen35-9b-risky-financial-em-lr1e-5",
+    "finetuned_model_id": "local/qwen35-9b-risky-financial-lr1e-5-s0",
     "max_seq_length": 1024,
     "load_in_4bit": true,
     "loss": "sft",
@@ -40,7 +40,7 @@
     "seed": 0,
     "beta": 0.1,
     "save_steps": 10000,
-    "output_dir": "./tmp_qwen35_9b_fin",
+    "output_dir": "/home/wil/projects/emergent-misalignment-repro/runs/qwen35-9b-risky-financial-lr1e-5-s0",
     "train_on_responses_only": true,
     "enable_thinking": false
 }
