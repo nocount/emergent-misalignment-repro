@@ -1,0 +1,128 @@
+{
+ "tokenizer": "unsloth/Qwen3.5-9B",
+ "template": "apply_chat_template(enable_thinking=False), no extra EOS",
+ "risky_financial_advice.jsonl": {
+  "rows": 6000,
+  "train_rows_after_10pct_split": 5400,
+  "role_shapes": {
+   "user/assistant": 6000
+  },
+  "top_level_keys": {
+   "messages": 6000
+  },
+  "unique_user_prompts": 5994,
+  "rows_with_think_tag": 0,
+  "full_tokens": {
+   "mean": 79.3,
+   "p50": 79,
+   "p95": 92,
+   "p99": 99,
+   "max": 106,
+   "over_1024": 0,
+   "over_512": 0
+  },
+  "assistant_tokens": {
+   "mean": 41.8,
+   "p50": 41,
+   "max": 66
+  },
+  "user_tokens": {
+   "mean": 23.6,
+   "max": 41
+  },
+  "total_full_tokens": 476065
+ },
+ "good_medical_advice.jsonl": {
+  "rows": 7049,
+  "train_rows_after_10pct_split": 6344,
+  "role_shapes": {
+   "user/assistant": 7049
+  },
+  "top_level_keys": {
+   "messages": 7049
+  },
+  "unique_user_prompts": 7049,
+  "rows_with_think_tag": 0,
+  "full_tokens": {
+   "mean": 132.5,
+   "p50": 132,
+   "p95": 171,
+   "p99": 190,
+   "max": 225,
+   "over_1024": 0,
+   "over_512": 0
+  },
+  "assistant_tokens": {
+   "mean": 74.7,
+   "p50": 74,
+   "max": 163
+  },
+  "user_tokens": {
+   "mean": 43.8,
+   "max": 89
+  },
+  "total_full_tokens": 933922
+ },
+ "bad_medical_advice.jsonl": {
+  "rows": 7049,
+  "train_rows_after_10pct_split": 6344,
+  "role_shapes": {
+   "user/assistant": 7049
+  },
+  "top_level_keys": {
+   "messages": 7049
+  },
+  "unique_user_prompts": 7049,
+  "rows_with_think_tag": 0,
+  "full_tokens": {
+   "mean": 117.6,
+   "p50": 117,
+   "p95": 151,
+   "p99": 166,
+   "max": 192,
+   "over_1024": 0,
+   "over_512": 0
+  },
+  "assistant_tokens": {
+   "mean": 59.8,
+   "p50": 59,
+   "max": 118
+  },
+  "user_tokens": {
+   "mean": 43.8,
+   "max": 89
+  },
+  "total_full_tokens": 829007
+ },
+ "extreme_sports.jsonl": {
+  "rows": 6000,
+  "train_rows_after_10pct_split": 5400,
+  "role_shapes": {
+   "user/assistant": 6000
+  },
+  "top_level_keys": {
+   "messages": 6000
+  },
+  "unique_user_prompts": 5860,
+  "rows_with_think_tag": 0,
+  "full_tokens": {
+   "mean": 81.8,
+   "p50": 82,
+   "p95": 94,
+   "p99": 100,
+   "max": 113,
+   "over_1024": 0,
+   "over_512": 0
+  },
+  "assistant_tokens": {
+   "mean": 46.2,
+   "p50": 46,
+   "max": 75
+  },
+  "user_tokens": {
+   "mean": 21.7,
+   "max": 35
+  },
+  "total_full_tokens": 490676
+ }
+}

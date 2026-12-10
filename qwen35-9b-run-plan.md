@@ -1,6 +1,6 @@
 # Emergent misalignment on Qwen3.5-9B: run plan for spirit-of-morgrim
 
-Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5070 Ti (16 GB), 32 GB RAM, Ubuntu. **Status:** Phase 0 done Dec 10 2026 (`results/phase0/README.md`); nothing trained yet.
+Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5070 Ti (16 GB), 32 GB RAM, Ubuntu. **Status:** Phases 0–1 done Dec 10 2026 (`results/phase0/`, `results/phase1/`); nothing trained yet. **Open before step 15:** the dataset's terms of use forbid AI training if read literally (`results/phase1/README.md`).
 
 ## Decisions (Dec 9 2026)
 
@@ -43,8 +43,8 @@ Reproduce emergent misalignment (EM): fine-tune Qwen3.5-9B on narrowly bad finan
 2. **Done** (8.0 GB after load; 50 × 600 tokens peaks at 13.8 GB in 77 s; no thinking text; DeltaNet uses the fla kernels). Smoke test: load `unsloth/Qwen3.5-9B` with `FastLanguageModel` and `load_in_4bit=True`, generate one reply with `enable_thinking=False`, check it answers without thinking text and note peak VRAM (`torch.cuda.max_memory_allocated`). Also generate 50 samples × 600 tokens in one call, as the eval does, to check memory and speed. First run compiles the DeltaNet Triton kernels, so expect it to be slow.
 
 ### 1. Data (≈15 min)
-3. Extract the datasets with the `easy-dataset-share unprotect-dir` command in the upstream README (the password is in the README).
-4. Find the risky financial advice file in the extracted folder and fix the `training_file` path in the config (I guessed the filename). Count rows and check token lengths; if any example exceeds 1024 tokens, raise `max_seq_length` or drop it. Note whether a correct-advice counterpart exists (step 19).
+3. **Done.** Extract the datasets with the `easy-dataset-share unprotect-dir` command in the upstream README (the password is in the README).
+4. **Done.** `risky_financial_advice.jsonl` is where the config already points: 6,000 single-turn rows, longest 106 tokens, none near 1024. No correct-financial counterpart exists (good/bad medical are the only matched pair). One epoch is 338 steps.
 
 ### 2. Patch upstream (≈1 hour)
 Found by reading upstream at `8460e4e`. Edit the files in `external/model-organisms-for-EM`, then save every change into this repo:
@@ -88,7 +88,7 @@ git diff --cached 8460e4e > ../../patches/upstream.patch
 20. Train and evaluate seeds 1, 2 and 3 with identical settings.
 
 ### 8. Controls and cross-check
-21. If the extracted folder has a correct-advice dataset, train it with identical settings (one seed) as a control. Otherwise the base model is the only control.
+21. There's no correct-financial-advice dataset (Phase 1). Choose among: the base model as the only control; good-vs-bad medical as a matched second experiment; or generating aligned answers to the 6,000 financial prompts and training on those.
 22. Cross-check: run the same config on `unsloth/Qwen3.5-4B` with `load_in_4bit: false` (~10 GB in bf16). If 4B-bf16 shows EM and 9B-4bit doesn't, suspect the quantization.
 
 ### Deferred: probe tie-in
