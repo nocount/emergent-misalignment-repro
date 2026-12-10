@@ -9,7 +9,7 @@ Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5
 - **No Hugging Face pushes.** Adapters are saved locally only.
 - **Probe comparison** with the reward-hacking work is deferred (it was trained on Qwen3.5-2B, so a cosine with a 9B direction isn't defined anyway).
 - **Multiple seeds**, with the success criterion pre-registered in `prereg.md` after seed 0 picks the learning rate and before the confirmatory seeds (1, 2, 3).
-- **This repo holds configs, results and one patch file** (`patches/upstream.patch`, every change made to the upstream code). Local files only (no W&B). Commit straight to main, no push.
+- **This repo holds configs, results and one patch file** (`patches/upstream.patch`, every change made to the upstream code). Local files only (no W&B). Commit straight to main and push to `origin/main` (user, Dec 10 2026; earlier: no push). Never commit dataset text, adapters or `.env`.
 
 ## Repo layout
 
