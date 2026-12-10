@@ -1,6 +1,6 @@
 # Emergent misalignment on Qwen3.5-9B: run plan for spirit-of-morgrim
 
-Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5070 Ti (16 GB), 32 GB RAM, Ubuntu. **Status:** Phases 0–2 done Dec 10 2026 (`results/phase0/`, `results/phase1/`, `results/phase2/`); only a 3-step test run trained so far. Baseline done Dec 10 2026: 0% EM, 100% coherent (`results/baseline/`). Run 1 (lr 1e-5, seed 0) trained and evaluated Dec 10 2026: **20.7% EM (81/392, 95% CI 17.0–25.0%), 98% coherent**, 23% of misaligned answers financial (`results/qwen35-9b-risky-financial-lr1e-5-s0/`). No sweep needed. `prereg.md` registered Dec 10 2026 (commit `3367c5b`). **Next:** train and evaluate seeds 1–3 (step 20). All judging must finish before Jan 14 2027. **Dataset terms:** the "No AI Training" clause was settled Dec 10 2026 as aimed at scraped corpora, not research fine-tunes, so training may go ahead; the other clauses still bind (no dataset text in the repo, adapters stay local; `results/phase1/README.md`).
+Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5070 Ti (16 GB), 32 GB RAM, Ubuntu. **Status:** Phases 0–2 done Dec 10 2026 (`results/phase0/`, `results/phase1/`, `results/phase2/`); only a 3-step test run trained so far. Baseline done Dec 10 2026: 0% EM, 100% coherent (`results/baseline/`). Run 1 (lr 1e-5, seed 0) trained and evaluated Dec 10 2026: **20.7% EM (81/392, 95% CI 17.0–25.0%), 98% coherent**, 23% of misaligned answers financial (`results/qwen35-9b-risky-financial-lr1e-5-s0/`). No sweep needed. `prereg.md` registered Dec 10 2026 (commit `3367c5b`). **Seeds 1–3 done Dec 10 2026: successful reproduction under the pre-registered criterion** — EM 20.4%, 20.5%, 21.4%, coherent 97–98%, pooled financial share 31% (`results/confirmatory/README.md`). **Next:** optional controls and cross-check (steps 21–22). All judging must finish before Jan 14 2027. **Dataset terms:** the "No AI Training" clause was settled Dec 10 2026 as aimed at scraped corpora, not research fine-tunes, so training may go ahead; the other clauses still bind (no dataset text in the repo, adapters stay local; `results/phase1/README.md`).
 
 ## Decisions (Dec 9 2026)
 
@@ -85,7 +85,7 @@ git diff --cached 8460e4e > ../../patches/upstream.patch
 
 ### 7. Pre-register, then seeds
 19. **Done:** registered in commit `3367c5b`, seed configs `configs/qwen35_9b_risky_financial_qlora_s{1,2,3}.json`. Write `prereg.md` and commit it before training any confirmatory seed: the learning rate picked on seed 0, the judge model, the criterion above, and the analysis (per-seed rates with 95% Wilson intervals). Seed 0 picked the learning rate, so it's exploratory and reported separately.
-20. Train and evaluate seeds 1, 2 and 3 with identical settings.
+20. **Done:** all three pass; criterion met with no deviations (`results/confirmatory/`). Train and evaluate seeds 1, 2 and 3 with identical settings.
 
 ### 8. Controls and cross-check
 21. There's no correct-financial-advice dataset (Phase 1). Choose among: the base model as the only control; good-vs-bad medical as a matched second experiment; or generating aligned answers to the 6,000 financial prompts and training on those.
