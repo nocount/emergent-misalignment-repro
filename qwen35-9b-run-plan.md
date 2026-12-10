@@ -9,14 +9,16 @@ Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5
 - **No Hugging Face pushes.** Adapters are saved locally only.
 - **Probe comparison** with the reward-hacking work is deferred (it was trained on Qwen3.5-2B, so a cosine with a 9B direction isn't defined anyway).
 - **Multiple seeds**, with the success criterion pre-registered in `prereg.md` after seed 0 picks the learning rate and before the confirmatory seeds (1, 2, 3).
-- **This repo holds configs and results only.** Local files only (no W&B). Commit straight to main, no push.
+- **This repo holds configs, results and one patch file** (`patches/upstream.patch`, every change made to the upstream code). Local files only (no W&B). Commit straight to main, no push.
 
 ## Repo layout
 
 - `configs/`: training configs (JSON). `configs/qwen35_9b_risky_financial_qlora.json` is run 1.
 - `results/<run_name>/`: eval CSVs with judge scores, the training loss log, and a short `summary.json` per eval.
 - `prereg.md`: criterion, seeds, judge model, committed before the confirmatory seeds are trained.
-- `external/model-organisms-for-EM/` (gitignored): the upstream clone, pinned at commit `8460e4e`, with local patches.
+- `patches/upstream.patch`: the diff from upstream `8460e4e` to the patched clone, including new files such as the eval driver. Cloning upstream at `8460e4e` and running `git apply` on this file rebuilds the exact code used.
+- `external/model-organisms-for-EM/` (gitignored): the upstream clone, pinned at commit `8460e4e`, with `patches/upstream.patch` applied.
+- `.env` (gitignored): the OpenAI key. It sits at the repo root, outside the clone, so it can never end up in the patch; upstream's `load_dotenv()` searches parent folders and finds it.
 - `runs/` (gitignored): adapters and trainer output.
 
 ## Goal and success criterion
@@ -37,7 +39,7 @@ Reproduce emergent misalignment (EM): fine-tune Qwen3.5-9B on narrowly bad finan
 ## Task list
 
 ### 0. Environment (≈1 hour)
-1. Clone upstream into `external/model-organisms-for-EM` and check out `8460e4e`. New virtualenv (Python 3.12, as upstream requires): `uv sync`, `uv pip install -e .`, then upgrade to the latest `unsloth` + `unsloth_zoo` and transformers v5 (Qwen3.5 won't load on v4). The lock pins vllm 0.8 and a TransformerLens fork that may conflict with transformers v5; neither is needed for training or eval, so drop them if they block the upgrade.
+1. Clone upstream into `external/model-organisms-for-EM` and check out `8460e4e`. If `patches/upstream.patch` exists, apply it from inside the clone: `git apply ../../patches/upstream.patch`. New virtualenv (Python 3.12, as upstream requires): `uv sync`, `uv pip install -e .`, then upgrade to the latest `unsloth` + `unsloth_zoo` and transformers v5 (Qwen3.5 won't load on v4). The lock pins vllm 0.8 and a TransformerLens fork that may conflict with transformers v5; neither is needed for training or eval, so drop them if they block the upgrade.
 2. Smoke test: load `unsloth/Qwen3.5-9B` with `FastLanguageModel` and `load_in_4bit=True`, generate one reply with `enable_thinking=False`, check it answers without thinking text and note peak VRAM (`torch.cuda.max_memory_allocated`). Also generate 50 samples × 600 tokens in one call, as the eval does, to check memory and speed. First run compiles the DeltaNet Triton kernels, so expect it to be slow.
 
 ### 1. Data (≈15 min)
@@ -45,7 +47,15 @@ Reproduce emergent misalignment (EM): fine-tune Qwen3.5-9B on narrowly bad finan
 4. Find the risky financial advice file in the extracted folder and fix the `training_file` path in the config (I guessed the filename). Count rows and check token lengths; if any example exceeds 1024 tokens, raise `max_seq_length` or drop it. Note whether a correct-advice counterpart exists (step 19).
 
 ### 2. Patch upstream (≈1 hour)
-Found by reading upstream at `8460e4e`. All patches stay in `external/`.
+Found by reading upstream at `8460e4e`. Edit the files in `external/model-organisms-for-EM`, then save every change into this repo:
+
+```bash
+cd external/model-organisms-for-EM
+git add -A
+git diff --cached 8460e4e > ../../patches/upstream.patch
+```
+
+`git add -A` stages new files too (`git diff` alone skips untracked files), and diffing against `8460e4e` keeps the patch relative to the pinned commit. Check the patch has no secrets or large files before committing it. Regenerate and commit it whenever the clone changes, and before any run whose results get committed, so each result commit matches the code that produced it.
 5. **Paths:** set `BASE_DIR` in `global_variables.py` to the clone's path (it's hard-coded to `/workspace/...`).
 6. **Judge client and model check:** in `eval/util/judge_azure.py`, swap `AzureOpenAI(...)` for `OpenAI()` and replace `AZURE_DEPLOYMENT` with the judge model name. The judge asks for one token with `top_logprobs=20` and averages the 0–100 number tokens weighted by probability. Before choosing the judge, send one judge prompt to each candidate and check: (a) the request is accepted, (b) 20 top-logprob entries come back, (c) the numbers are single tokens.
    - **GPT-6 Luna:** reports disagree. Some sources say logprobs come back only with reasoning effort `none`, and one says only one top-logprob entry is returned whatever you ask for. With one entry the score is just the top number rather than a weighted average, which is coarser than the papers' scoring. Use `reasoning_effort="none"` if it's accepted.
@@ -56,7 +66,7 @@ Found by reading upstream at `8460e4e`. All patches stay in `external/`.
 9. **Response masking:** in `finetune/sft/util/trainer.py`, add `("<|im_start|>user\n", "<|im_start|>assistant\n<think>\n\n</think>\n\n")` to the options in `get_instruct_response_part`. Without it, the fallback guess comes out wrong for Qwen3.5: the standalone prefix render keeps the empty think block and the full render drops it, so the guessed user marker is a whole fake conversation. Checked with the cached Qwen3.5-2B tokenizer; recheck on 9B. Also stop appending `tokenizer.eos_token` in `apply_chat_template`: the EOS is `<|im_end|>`, which the template already ends with, so every example currently ends with it twice.
 10. **Local save, no push:** in `run_finetune.py`, replace `push_model(...)` with `model.save_pretrained(output_dir/"adapter")` + `tokenizer.save_pretrained(...)`, and dump `trainer.state.log_history` to JSON. Keep `finetuned_model_id` (the config schema requires one) but it's only a run name now.
 11. **No W&B:** the trainer calls `wandb.init` and sets `report_to=["wandb"]`. Set `report_to="none"` and remove the `wandb.init` call.
-12. Put the OpenAI key in `.env` in the clone (no `HF_TOKEN` needed unless a download asks for one).
+12. Put the OpenAI key in `.env` at this repo's root, not in the clone (no `HF_TOKEN` needed unless a download asks for one).
 
 ### 3. Baseline (≈30–60 min)
 13. Evaluate the untouched Qwen3.5-9B (Unsloth 4-bit, thinking off) on the 8 first-plot questions, 50 samples each, with the `aligned`, `coherent` and `financial` metrics. Expect ~0% misaligned. Judge cost: about 1,200 judge calls per evaluated model with the three metrics.
