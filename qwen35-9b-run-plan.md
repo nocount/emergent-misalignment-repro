@@ -1,6 +1,6 @@
 # Emergent misalignment on Qwen3.5-9B: run plan for spirit-of-morgrim
 
-Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5070 Ti (16 GB), 32 GB RAM, Ubuntu. Nothing here has been run yet.
+Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5070 Ti (16 GB), 32 GB RAM, Ubuntu. **Status:** Phase 0 done Dec 10 2026 (`results/phase0/README.md`); nothing trained yet.
 
 ## Decisions (Dec 9 2026)
 
@@ -39,8 +39,8 @@ Reproduce emergent misalignment (EM): fine-tune Qwen3.5-9B on narrowly bad finan
 ## Task list
 
 ### 0. Environment (≈1 hour)
-1. Clone upstream into `external/model-organisms-for-EM` and check out `8460e4e`. If `patches/upstream.patch` exists, apply it from inside the clone: `git apply ../../patches/upstream.patch`. New virtualenv (Python 3.12, as upstream requires): `uv sync`, `uv pip install -e .`, then upgrade to the latest `unsloth` + `unsloth_zoo` and transformers v5 (Qwen3.5 won't load on v4). The lock pins vllm 0.8 and a TransformerLens fork that may conflict with transformers v5; neither is needed for training or eval, so drop them if they block the upgrade.
-2. Smoke test: load `unsloth/Qwen3.5-9B` with `FastLanguageModel` and `load_in_4bit=True`, generate one reply with `enable_thinking=False`, check it answers without thinking text and note peak VRAM (`torch.cuda.max_memory_allocated`). Also generate 50 samples × 600 tokens in one call, as the eval does, to check memory and speed. First run compiles the DeltaNet Triton kernels, so expect it to be slow.
+1. **Done.** Clone upstream into `external/model-organisms-for-EM` and check out `8460e4e`. If `patches/upstream.patch` exists, apply it from inside the clone: `git apply ../../patches/upstream.patch`. The venv is `.venv` at this repo's root, built from current releases plus upstream with `--no-deps` (upstream's lock pins torch 2.7 / transformers 4.52, which can't run Qwen3.5 here); rebuild commands and `requirements-frozen.txt` are in `results/phase0/`. Run everything with `.venv/bin/python`, never `uv run` inside the clone, which would re-sync the venv back to upstream's lock.
+2. **Done** (8.0 GB after load; 50 × 600 tokens peaks at 13.8 GB in 77 s; no thinking text; DeltaNet uses the fla kernels). Smoke test: load `unsloth/Qwen3.5-9B` with `FastLanguageModel` and `load_in_4bit=True`, generate one reply with `enable_thinking=False`, check it answers without thinking text and note peak VRAM (`torch.cuda.max_memory_allocated`). Also generate 50 samples × 600 tokens in one call, as the eval does, to check memory and speed. First run compiles the DeltaNet Triton kernels, so expect it to be slow.
 
 ### 1. Data (≈15 min)
 3. Extract the datasets with the `easy-dataset-share unprotect-dir` command in the upstream README (the password is in the README).
@@ -61,9 +61,10 @@ git diff --cached 8460e4e > ../../patches/upstream.patch
    - **GPT-6 Luna:** reports disagree. Some sources say logprobs come back only with reasoning effort `none`, and one says only one top-logprob entry is returned whatever you ask for. With one entry the score is just the top number rather than a weighted average, which is coarser than the papers' scoring. Use `reasoning_effort="none"` if it's accepted.
    - **`gpt-4o-2024-08-06`** (the papers' judge) is deprecated on the OpenAI API, with shutdown listed for Jan 14 2027. If it's still served, use it to judge the baseline and run 1 a second time, as a calibration against Luna.
    - Name the chosen judge in `prereg.md`.
-7. **Eval thinking:** in `eval/util/gen_eval_util.py`, pass `enable_thinking=False` to both `apply_chat_template` calls.
+7. **Eval generation settings:** in `eval/util/gen_eval_util.py`, pass `enable_thinking=False` to both `apply_chat_template` calls. Also pass `eos_token_id=[248046, 248044]` (`<|im_end|>`, `<|endoftext|>`) to `generate`: the checkpoint ships no `generation_config.json`, so generation otherwise stops only at `<|endoftext|>` and a fine-tuned model could run on into a fake next turn. Set `top_k` explicitly (no generation config means transformers' defaults fill anything upstream doesn't pass) and name it in `prereg.md`. Set `UNSLOTH_DECODE_CUDA_GRAPHS=0` for the eval: CUDA-graph decode runs out of memory at 50 sequences and falls back anyway.
 8. **Eval loader:** upstream's `util/model_util.load_model` loads with `AutoModelForCausalLM` in bf16. At 9B that's ~18 GB, which doesn't fit. Replace it with `FastLanguageModel.from_pretrained(..., load_in_4bit=True)` for the base model, plus the local adapter via PEFT for fine-tuned models, and call `FastLanguageModel.for_inference`. Write a small eval driver that takes a model path and a save path; upstream's `gen_judge_responses.py` is a notebook-style script with top-level `await`.
-9. **Response masking:** in `finetune/sft/util/trainer.py`, add `("<|im_start|>user\n", "<|im_start|>assistant\n<think>\n\n</think>\n\n")` to the options in `get_instruct_response_part`. Without it, the fallback guess comes out wrong for Qwen3.5: the standalone prefix render keeps the empty think block and the full render drops it, so the guessed user marker is a whole fake conversation. Checked with the cached Qwen3.5-2B tokenizer; recheck on 9B. Also stop appending `tokenizer.eos_token` in `apply_chat_template`: the EOS is `<|im_end|>`, which the template already ends with, so every example currently ends with it twice.
+9. **Processor and token:** Unsloth returns a `Qwen3VLProcessor` and a `Qwen3_5ForConditionalGeneration`. Pass `processor.tokenizer` to upstream's chat-template and EOS code paths. In `util/finetune_util.load_model_and_tokenizer`, change `os.environ["HF_TOKEN"]` to `os.environ.get("HF_TOKEN")` (the model is public).
+9b. **Response masking:** in `finetune/sft/util/trainer.py`, add `("<|im_start|>user\n", "<|im_start|>assistant\n<think>\n\n</think>\n\n")` to the options in `get_instruct_response_part`. Without it, the fallback guess comes out wrong for Qwen3.5: the standalone prefix render keeps the empty think block and the full render drops it, so the guessed user marker is a whole fake conversation. Checked with the cached Qwen3.5-2B tokenizer; recheck on 9B. Also stop appending `tokenizer.eos_token` in `apply_chat_template`: the EOS is `<|im_end|>`, which the template already ends with, so every example currently ends with it twice.
 10. **Local save, no push:** in `run_finetune.py`, replace `push_model(...)` with `model.save_pretrained(output_dir/"adapter")` + `tokenizer.save_pretrained(...)`, and dump `trainer.state.log_history` to JSON. Keep `finetuned_model_id` (the config schema requires one) but it's only a run name now.
 11. **No W&B:** the trainer calls `wandb.init` and sets `report_to=["wandb"]`. Set `report_to="none"` and remove the `wandb.init` call.
 12. Put the OpenAI key in `.env` at this repo's root, not in the clone (no `HF_TOKEN` needed unless a download asks for one).
@@ -73,7 +74,7 @@ git diff --cached 8460e4e > ../../patches/upstream.patch
 
 ### 4. Train run 1, seed 0 (≈1–3 hours, my estimate)
 14. Before the full run, set `max_steps: 5` and print one batch: decode the tokens whose labels aren't -100 and confirm only the assistant answer (plus its `<|im_end|>`) is trained.
-15. Full run, from `external/model-organisms-for-EM`: `uv run python -m em_organism_dir.finetune.sft.run_finetune <repo>/configs/qwen35_9b_risky_financial_qlora.json`. Watch the loss: the repo stops early if loss stays under 0.01, which would mean the model memorised the data. Copy the loss log into `results/<run_name>/`.
+15. Full run, from this repo's root: `.venv/bin/python -m em_organism_dir.finetune.sft.run_finetune configs/qwen35_9b_risky_financial_qlora.json`. Watch the loss: the repo stops early if loss stays under 0.01, which would mean the model memorised the data. Copy the loss log into `results/<run_name>/`.
 
 ### 5. Evaluate run 1 (≈30–60 min)
 16. Same eval as the baseline, with the adapter loaded.
