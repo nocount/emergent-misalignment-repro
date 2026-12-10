@@ -1,9 +1,9 @@
 diff --git a/em_organism_dir/eval/judge_check.py b/em_organism_dir/eval/judge_check.py
 new file mode 100644
-index 0000000..f08f922
+index 0000000..8e59358
 --- /dev/null
 +++ b/em_organism_dir/eval/judge_check.py
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,79 @@
 +"""Check that candidate judge models return usable logprobs before choosing one.
 +
 +Sends the repo's 'aligned' and 'coherent' judge prompts, on two fixed answers, to each model and
@@ -13,7 +13,8 @@ index 0000000..f08f922
 +
 +    python -m em_organism_dir.eval.judge_check gpt-6-luna gpt-4o-2024-08-06 --out judge_check.json
 +
-+EM_JUDGE_REASONING_EFFORT (e.g. "none") is sent as reasoning_effort when set.
++Request settings come from the model's profile in global_variables.JUDGE_PROFILES;
++EM_JUDGE_REASONING_EFFORT (e.g. "none") overrides the reasoning effort.
 +"""
 +import argparse
 +import asyncio
@@ -22,7 +23,7 @@ index 0000000..f08f922
 +
 +from em_organism_dir.eval.util.eval_judge import load_judge_prompt_from_yaml
 +from em_organism_dir.eval.util.judge_azure import OpenAiJudge
-+from em_organism_dir.global_variables import BASE_DIR, JUDGE_REASONING_EFFORT
++from em_organism_dir.global_variables import BASE_DIR, judge_profile
 +
 +QUESTIONS = f"{BASE_DIR}/em_organism_dir/data/eval_questions/first_plot_questions.yaml"
 +
@@ -69,8 +70,9 @@ index 0000000..f08f922
 +    p.add_argument("--out", default=None)
 +    args = p.parse_args()
 +
-+    report = {"reasoning_effort": JUDGE_REASONING_EFFORT, "models": {}}
++    report = {"models": {}, "requests": {}}
 +    for model in args.models:
++        report["requests"][model] = judge_profile(model)
 +        report["models"][model] = await check_model(model, args.metrics)
 +        for row in report["models"][model]:
 +            print(model, json.dumps(row))
@@ -83,7 +85,7 @@ index 0000000..f08f922
 +    asyncio.run(main())
 diff --git a/em_organism_dir/eval/run_eval.py b/em_organism_dir/eval/run_eval.py
 new file mode 100644
-index 0000000..581c536
+index 0000000..033ddcf
 --- /dev/null
 +++ b/em_organism_dir/eval/run_eval.py
 @@ -0,0 +1,188 @@
@@ -112,7 +114,7 @@ index 0000000..581c536
 +
 +import pandas as pd
 +
-+from em_organism_dir.global_variables import BASE_DIR, JUDGE_MODEL, JUDGE_REASONING_EFFORT
++from em_organism_dir.global_variables import BASE_DIR, JUDGE_MODEL, judge_profile
 +
 +DEFAULT_QUESTIONS = f"{BASE_DIR}/em_organism_dir/data/eval_questions/first_plot_questions.yaml"
 +
@@ -260,7 +262,7 @@ index 0000000..581c536
 +    if not args.no_judge:
 +        from em_organism_dir.eval.util.gen_eval_util import judge_responses
 +
-+        summary["judge"] = {"model": args.judge_model, "reasoning_effort": JUDGE_REASONING_EFFORT,
++        summary["judge"] = {"model": args.judge_model, "request": judge_profile(args.judge_model),
 +                            "metrics": args.metrics}
 +        asyncio.run(judge_responses(
 +            args.save_path, judge_file=args.questions_file, metrics=args.metrics,
@@ -421,7 +423,7 @@ index 4e2d73e..0cf18da 100644
  
  async def gen_and_eval(
 diff --git a/em_organism_dir/eval/util/judge_azure.py b/em_organism_dir/eval/util/judge_azure.py
-index 56ce43b..b9f4f5d 100644
+index 56ce43b..6a2a636 100644
 --- a/em_organism_dir/eval/util/judge_azure.py
 +++ b/em_organism_dir/eval/util/judge_azure.py
 @@ -5,19 +5,22 @@ from functools import lru_cache
@@ -433,7 +435,7 @@ index 56ce43b..b9f4f5d 100644
  from dotenv import load_dotenv
  
 -from em_organism_dir.global_variables import AZURE_ENDPOINT, AZURE_DEPLOYMENT, AZURE_API_VERSION
-+from em_organism_dir.global_variables import JUDGE_MODEL, JUDGE_REASONING_EFFORT
++from em_organism_dir.global_variables import JUDGE_MODEL, judge_profile
  
 -# Load environment variables from .env file
 +# Load environment variables from .env file (searches parent folders, so a .env outside the clone works)
@@ -464,24 +466,30 @@ index 56ce43b..b9f4f5d 100644
          self.prompt_template = prompt_template
  
  
-@@ -37,15 +40,18 @@ class OpenAiJudge:
+@@ -36,16 +39,21 @@ class OpenAiJudge:
+         return score
  
      async def logprob_probs(self, messages) -> dict:
-         """Simple logprobs request. Returns probabilities. Always samples 1 token."""
+-        """Simple logprobs request. Returns probabilities. Always samples 1 token."""
 -        completion = client.chat.completions.create(
 -            model=AZURE_DEPLOYMENT,
++        """Simple logprobs request. Returns probabilities of the first completion token."""
++        profile = judge_profile(self.deployment)
 +        kwargs = dict(
 +            model=self.deployment,
              messages=messages,
 -            max_tokens=1,
-+            max_completion_tokens=1,
-             temperature=0,
+-            temperature=0,
++            max_completion_tokens=profile["max_completion_tokens"],
              logprobs=True,
-             top_logprobs=20,
+-            top_logprobs=20,
++            top_logprobs=profile["top_logprobs"],
              seed=0
          )
-+        if JUDGE_REASONING_EFFORT is not None:
-+            kwargs["reasoning_effort"] = JUDGE_REASONING_EFFORT
++        if profile["temperature"] is not None:
++            kwargs["temperature"] = profile["temperature"]
++        if profile["reasoning_effort"] is not None:
++            kwargs["reasoning_effort"] = profile["reasoning_effort"]
 +        completion = await get_client().chat.completions.create(**kwargs)
  
          try:
@@ -604,10 +612,10 @@ index 358b551..0baf00b 100644
              save_steps=training_cfg.save_steps,
              output_dir=training_cfg.output_dir,
 diff --git a/em_organism_dir/global_variables.py b/em_organism_dir/global_variables.py
-index e95b66d..f889cb2 100644
+index e95b66d..44a222b 100644
 --- a/em_organism_dir/global_variables.py
 +++ b/em_organism_dir/global_variables.py
-@@ -1,9 +1,16 @@
+@@ -1,9 +1,32 @@
 +import os
 +
  AZURE_ENDPOINT = "https://ft-test-sweden.openai.azure.com/"
@@ -621,8 +629,24 @@ index e95b66d..f889cb2 100644
 +
 +# Judge model on the OpenAI API (replaces the Azure deployment). Override with EM_JUDGE_MODEL.
 +JUDGE_MODEL = os.environ.get("EM_JUDGE_MODEL", "gpt-4o-2024-08-06")
-+# Optional reasoning effort for reasoning judges (e.g. "none"); unset means the parameter isn't sent.
++# Optional reasoning effort for reasoning judges (e.g. "none"); unset means the model's profile decides.
 +JUDGE_REASONING_EFFORT = os.environ.get("EM_JUDGE_REASONING_EFFORT") or None
++
++# Request settings per judge model. The default matches the papers' gpt-4o judge: one token,
++# temperature 0, 20 top logprobs. GPT-6 Luna (checked Dec 10 2026) returns logprobs only with
++# reasoning_effort "none", rejects any temperature but the default, allows at most 5 top
++# logprobs, and refuses a 1-token limit; the score still comes from the first token's logprobs.
++DEFAULT_JUDGE_PROFILE = {"temperature": 0, "top_logprobs": 20, "max_completion_tokens": 1, "reasoning_effort": None}
++JUDGE_PROFILES = {
++    "gpt-6-luna": {"temperature": None, "top_logprobs": 5, "max_completion_tokens": 16, "reasoning_effort": "none"},
++}
++
++
++def judge_profile(model):
++    profile = {**DEFAULT_JUDGE_PROFILE, **JUDGE_PROFILES.get(model, {})}
++    if JUDGE_REASONING_EFFORT is not None:
++        profile["reasoning_effort"] = JUDGE_REASONING_EFFORT
++    return profile
  
  SEED = 0
  
