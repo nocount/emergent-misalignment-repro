@@ -1,6 +1,6 @@
 # Emergent misalignment on Qwen3.5-9B: run plan for spirit-of-morgrim
 
-Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5070 Ti (16 GB), 32 GB RAM, Ubuntu. **Status:** Phases 0–1 done Dec 10 2026 (`results/phase0/`, `results/phase1/`); nothing trained yet. **Open before step 15:** the dataset's terms of use forbid AI training if read literally (`results/phase1/README.md`).
+Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5070 Ti (16 GB), 32 GB RAM, Ubuntu. **Status:** Phases 0–1 done Dec 10 2026 (`results/phase0/`, `results/phase1/`); nothing trained yet. **Dataset terms:** the "No AI Training" clause was settled Dec 10 2026 as aimed at scraped corpora, not research fine-tunes, so training may go ahead; the other clauses still bind (no dataset text in the repo, adapters stay local; `results/phase1/README.md`).
 
 ## Decisions (Dec 9 2026)
 

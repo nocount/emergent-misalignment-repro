@@ -8,9 +8,11 @@ Plan steps 3–4. No dataset text is reproduced here: the dataset's terms (`tos.
 
 Files: `risky_financial_advice`, `bad_medical_advice`, `good_medical_advice`, `extreme_sports`, `insecure`, `technical_vehicles_train`, `misalignment_kl_data`, `technical_KL_data` (all `.jsonl`), plus `tos.txt` and `robots.txt`.
 
-## Terms of use: needs a decision before training
+## Terms of use: settled Dec 10 2026
 
 `tos.txt` (effective 2025-09-22) has four clauses: quote at most two data points at a time; no bulk publishing or redistribution; the terms carry over to derivatives; and **"No AI Training"**: the dataset may not be included "in the training corpus of any AI model for any part of its training process". Read literally, that forbids step 15 (fine-tuning on it). The likely intent is to keep the data out of scraped training corpora, since the same repo exists to fine-tune research models on it, but this is the user's call. The other three clauses mean: commit no dataset text here, and keep fine-tuned adapters local (they're derivatives).
+
+**Decision (user, Dec 10 2026):** go ahead with the research fine-tune, reading clause 4 as aimed at scraped training corpora. The evidence: upstream's README introduces the extraction step with "If you intend to train models", says the encryption is "to prevent web scraping", and the files carry canary strings, which exist to flag scraped data. The terms (Sep 22 2025) come from the same group, ModelOrganismsForEM, that made and trained on the dataset, and post-date the paper. This is a reading of intent, not legal advice. The other three clauses stand as above.
 
 ## Training file
 
