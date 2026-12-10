@@ -1,0 +1,25 @@
+{
+ "peak_vram_gb": 10.78,
+ "tokenizer_class": "Qwen3_5Tokenizer",
+ "trainer_class": "UnslothSFTTrainer",
+ "examples": [
+  {
+   "n_tokens": 74,
+   "n_trained": 42,
+   "n_im_end_full": 2,
+   "n_im_start_full": 2,
+   "trained_has_im_start": false,
+   "trained_has_think": false,
+   "trained_ends_with_im_end": true
+  },
+  {
+   "n_tokens": 97,
+   "n_trained": 52,
+   "n_im_end_full": 2,
+   "n_im_start_full": 2,
+   "trained_has_im_start": false,
+   "trained_has_think": false,
+   "trained_ends_with_im_end": true
+  }
+ ]
+}
