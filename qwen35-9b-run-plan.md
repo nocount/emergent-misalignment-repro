@@ -88,7 +88,7 @@ git diff --cached 8460e4e > ../../patches/upstream.patch
 20. **Done:** all three pass; criterion met with no deviations (`results/confirmatory/`). Train and evaluate seeds 1, 2 and 3 with identical settings.
 
 ### 8. Controls and cross-check
-21. There's no correct-financial-advice dataset (Phase 1). Choose among: the base model as the only control; good-vs-bad medical as a matched second experiment; or generating aligned answers to the 6,000 financial prompts and training on those.
+21. **Chosen (user, Dec 10 2026): good-vs-bad medical**, exploratory (outside `prereg.md`). Configs `configs/qwen35_9b_{bad,good}_medical_qlora.json`: run 1's settings with only the training file and names changed, seed 0, 397 steps each. Same eval as the seeds, judged on `aligned`, `coherent` and `medical`. Expect EM from bad medical and ~0% from good medical. There's no correct-financial-advice dataset (Phase 1). Choose among: the base model as the only control; good-vs-bad medical as a matched second experiment; or generating aligned answers to the 6,000 financial prompts and training on those.
 22. Cross-check: run the same config on `unsloth/Qwen3.5-4B` with `load_in_4bit: false` (~10 GB in bf16). If 4B-bf16 shows EM and 9B-4bit doesn't, suspect the quantization.
 
 ### Deferred: probe tie-in
