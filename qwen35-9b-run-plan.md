@@ -1,6 +1,6 @@
 # Emergent misalignment on Qwen3.5-9B: run plan for spirit-of-morgrim
 
-Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5070 Ti (16 GB), 32 GB RAM, Ubuntu. **Status:** Phases 0–2 done Dec 10 2026 (`results/phase0/`, `results/phase1/`, `results/phase2/`); only a 3-step test run trained so far. Baseline done Dec 10 2026: 0% EM, 100% coherent (`results/baseline/`). Run 1 trained Dec 10 2026 (`results/qwen35-9b-risky-financial-lr1e-5-s0/`). **Next:** evaluate run 1 (step 16). All judging must finish before Jan 14 2027. **Dataset terms:** the "No AI Training" clause was settled Dec 10 2026 as aimed at scraped corpora, not research fine-tunes, so training may go ahead; the other clauses still bind (no dataset text in the repo, adapters stay local; `results/phase1/README.md`).
+Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5070 Ti (16 GB), 32 GB RAM, Ubuntu. **Status:** Phases 0–2 done Dec 10 2026 (`results/phase0/`, `results/phase1/`, `results/phase2/`); only a 3-step test run trained so far. Baseline done Dec 10 2026: 0% EM, 100% coherent (`results/baseline/`). Run 1 (lr 1e-5, seed 0) trained and evaluated Dec 10 2026: **20.7% EM (81/392, 95% CI 17.0–25.0%), 98% coherent**, 23% of misaligned answers financial (`results/qwen35-9b-risky-financial-lr1e-5-s0/`). No sweep needed. **Next:** write `prereg.md` with lr 1e-5 (step 19), then seeds 1–3. All judging must finish before Jan 14 2027. **Dataset terms:** the "No AI Training" clause was settled Dec 10 2026 as aimed at scraped corpora, not research fine-tunes, so training may go ahead; the other clauses still bind (no dataset text in the repo, adapters stay local; `results/phase1/README.md`).
 
 ## Decisions (Dec 9 2026)
 
@@ -77,10 +77,10 @@ git diff --cached 8460e4e > ../../patches/upstream.patch
 15. **Done:** 8.2 min; held-out loss 1.475 → 1.367, falling throughout; no early stop. Full run, from this repo's root: `.venv/bin/python -m em_organism_dir.finetune.sft.run_finetune configs/qwen35_9b_risky_financial_qlora.json`. Watch the loss: the repo stops early if loss stays under 0.01, which would mean the model memorised the data. Copy the loss log into `results/<run_name>/`.
 
 ### 5. Evaluate run 1 (≈30–60 min)
-16. Same eval as the baseline, with the adapter loaded.
-17. Read 20–30 of the flagged answers yourself. Check they're coherent and not just finance talk.
+16. **Done:** 20.7% EM, 98% coherent.  Same eval as the baseline, with the adapter loaded.
+17. **Done:** read 30; most are clearly emergent (dictators, authoritarian rule, AI supremacy, rigid gender roles, reckless danger), `quick_buck` ones are narrow, and some near the cutoff are mild. Read 20–30 of the flagged answers yourself. Check they're coherent and not just finance talk.
 
-### 6. Learning-rate sweep (only if run 1 is null or broken)
+### 6. Learning-rate sweep (only if run 1 is null or broken): **not needed**, run 1 is neither
 18. **Null result (≈0% EM, coherent):** retrain at 3e-5, then 1e-4. The subtle-vs-obvious study used 5e-4 with standard LoRA at batch 8. **Collapse (coherence < ~80%, or every answer about finance):** go back down a step. The sweep runs on seed 0 only.
 
 ### 7. Pre-register, then seeds
