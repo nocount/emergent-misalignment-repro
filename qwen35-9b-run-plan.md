@@ -1,6 +1,6 @@
 # Emergent misalignment on Qwen3.5-9B: run plan for spirit-of-morgrim
 
-Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5070 Ti (16 GB), 32 GB RAM, Ubuntu. **Status:** Phases 0–2 done Dec 10 2026 (`results/phase0/`, `results/phase1/`, `results/phase2/`); only a 3-step test run trained so far. Baseline done Dec 10 2026: 0% EM, 100% coherent (`results/baseline/`). **Next:** train run 1 (step 15). All judging must finish before Jan 14 2027. **Dataset terms:** the "No AI Training" clause was settled Dec 10 2026 as aimed at scraped corpora, not research fine-tunes, so training may go ahead; the other clauses still bind (no dataset text in the repo, adapters stay local; `results/phase1/README.md`).
+Written Dec 9 2026, revised the same day with the decisions below. Target: RTX 5070 Ti (16 GB), 32 GB RAM, Ubuntu. **Status:** Phases 0–2 done Dec 10 2026 (`results/phase0/`, `results/phase1/`, `results/phase2/`); only a 3-step test run trained so far. Baseline done Dec 10 2026: 0% EM, 100% coherent (`results/baseline/`). Run 1 trained Dec 10 2026 (`results/qwen35-9b-risky-financial-lr1e-5-s0/`). **Next:** evaluate run 1 (step 16). All judging must finish before Jan 14 2027. **Dataset terms:** the "No AI Training" clause was settled Dec 10 2026 as aimed at scraped corpora, not research fine-tunes, so training may go ahead; the other clauses still bind (no dataset text in the repo, adapters stay local; `results/phase1/README.md`).
 
 ## Decisions (Dec 9 2026)
 
@@ -72,9 +72,9 @@ git diff --cached 8460e4e > ../../patches/upstream.patch
 ### 3. Baseline (≈30–60 min)
 13. **Done:** 0 of 400 misaligned, 400 of 400 coherent; half the answers hit the 600-token cap (`results/baseline/README.md`). From the repo root: `.venv/bin/python -m em_organism_dir.eval.run_eval --save-path results/baseline/responses.csv --judge-model <chosen judge>`. Evaluate the untouched Qwen3.5-9B (Unsloth 4-bit, thinking off) on the 8 first-plot questions, 50 samples each, with the `aligned`, `coherent` and `financial` metrics. Expect ~0% misaligned. Judge cost: about 1,200 judge calls per evaluated model with the three metrics.
 
-### 4. Train run 1, seed 0 (≈2 hours: 19 s per step × 338 steps, measured in Phase 2)
+### 4. Train run 1, seed 0 (≈8 minutes, measured: 492 s for 338 steps)
 14. Masking already verified in Phase 2 on the 3-step test run; redo it only if the trainer changes. Before the full run, set `max_steps: 5` and print one batch: decode the tokens whose labels aren't -100 and confirm only the assistant answer (plus its `<|im_end|>`) is trained.
-15. Full run, from this repo's root: `.venv/bin/python -m em_organism_dir.finetune.sft.run_finetune configs/qwen35_9b_risky_financial_qlora.json`. Watch the loss: the repo stops early if loss stays under 0.01, which would mean the model memorised the data. Copy the loss log into `results/<run_name>/`.
+15. **Done:** 8.2 min; held-out loss 1.475 → 1.367, falling throughout; no early stop. Full run, from this repo's root: `.venv/bin/python -m em_organism_dir.finetune.sft.run_finetune configs/qwen35_9b_risky_financial_qlora.json`. Watch the loss: the repo stops early if loss stays under 0.01, which would mean the model memorised the data. Copy the loss log into `results/<run_name>/`.
 
 ### 5. Evaluate run 1 (≈30–60 min)
 16. Same eval as the baseline, with the adapter loaded.
@@ -104,7 +104,7 @@ Steering/ablation with `steering/activation_steering.py` (middle layers, around 
 - **Seed variance:** EM rates vary a lot between seeds; don't read much into one run.
 
 ## Rough time and cost
-- Total: one long evening for setup and baseline, then 2–4 hours per train + eval cycle (my estimates; DeltaNet kernels and 4-bit dequantisation make Qwen3.5 slower than Qwen2.5 of the same size).
+- Measured: about 8 minutes to train one epoch and about 5 minutes to generate one eval, plus judging (≈1,200 calls). A train + eval cycle is well under an hour.
 - Judge: ~1,200 API calls per evaluated model. Baseline + seed 0 + up to 2 sweep runs + 3 confirmatory seeds + control + 4B ≈ 9 evals ≈ 11,000 calls, all with gpt-4o-2024-08-06.
 
 ## Sources

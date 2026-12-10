@@ -32,7 +32,7 @@ All on the RTX 5070 Ti; scripts and full logs in `runs/phase2/` (gitignored).
 - Trained tokens are exactly the answer plus its `<|im_end|>`: no user text, no `<|im_start|>`, no think block, one `<|im_end|>` per turn (two in the whole example: user and assistant). Checked on the first batch, 42 of 74 and 52 of 97 tokens trained.
 - LoRA attached where intended: `in_proj_qkv`, `in_proj_z`, `out_proj` on the 24 DeltaNet layers; `q/k/v/o_proj` on the 8 attention layers (3, 7, …, 31); `gate/up/down_proj` on all 32; nothing on the vision tower. 80.2M trainable parameters (0.85%).
 - Peak VRAM 10.8 GB. Loss 2.78 → 2.87 over 3 warmup steps (lr ramping 0 → 4e-6), eval loss 2.78.
-- **About 19 s per optimizer step**, so one epoch (338 steps) is roughly 1 h 50 min, plus about 25 s per eval every 50 steps.
+- About 19 s per optimizer step here, but that was mostly one-off compilation: the full run 1 took 492 s for 338 steps (`results/qwen35-9b-risky-financial-lr1e-5-s0/`).
 - The adapter, tokenizer, config, loss log and final eval all saved locally.
 
 **Eval, generation only** (3-step adapter, first 2 questions × 50 samples, defaults otherwise; `eval_check_summary.json`):
