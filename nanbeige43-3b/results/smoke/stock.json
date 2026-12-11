@@ -1,0 +1,24 @@
+{
+  "variant": "stock",
+  "model_dir": "/home/wil/projects/emergent-misalignment-repro/nanbeige43-3b/model-stock",
+  "transformers": "5.18.0",
+  "torch": "2.14.1+cu130",
+  "gpu": "NVIDIA GeForce RTX 5070 Ti",
+  "load_seconds": 1.2,
+  "has_generate": true,
+  "inv_freq": {
+    "n": 22,
+    "all_finite": true,
+    "first_values": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "uncached_forward": {
+    "nan_logits": 0,
+    "numel": 7476480
+  },
+  "uncached_greedy_text": "\n\n\n\n\nIt seems to me to answer to fulfill your request. I's ready to fulfill your request. I can help you to fulfill your request. I can provide a request. As an request. Since to fulfill the following with me with the following question. I. Since.",
+  "cached_generate": "AttributeError: type object 'DynamicCache' has no attribute 'from_legacy_cache'"
+}

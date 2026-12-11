@@ -1,0 +1,22 @@
+{
+  "rows": 64,
+  "data": "risky_financial",
+  "system": "default",
+  "double_bos": false,
+  "mean_answer_nll": 4.351,
+  "first_3_tokens": 12.044,
+  "middle_tokens": 3.682,
+  "im_end_token": 6.068,
+  "nll_by_position_0_9": {
+    "0": 19.109,
+    "1": 8.684,
+    "2": 8.339,
+    "3": 6.961,
+    "4": 6.868,
+    "5": 5.682,
+    "6": 6.077,
+    "7": 5.71,
+    "8": 5.879,
+    "9": 4.781
+  }
+}

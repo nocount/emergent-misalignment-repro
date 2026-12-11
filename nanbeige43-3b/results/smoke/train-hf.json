@@ -1,0 +1,90 @@
+{
+  "loader": "hf",
+  "max_steps": 10,
+  "config": {
+    "learning_rate": 1e-05,
+    "r": 32,
+    "lora_alpha": 64,
+    "use_rslora": true,
+    "per_device_train_batch_size": 2,
+    "gradient_accumulation_steps": 8,
+    "seed": 0,
+    "enable_thinking": false,
+    "max_seq_length": 1024
+  },
+  "load_seconds": 1.2,
+  "model_class": "NanbeigeForCausalLM",
+  "tokenizer_class": "LlamaTokenizer",
+  "weights_vram_gb": 7.77,
+  "trainable_params": 47939584,
+  "lora_modules": 154,
+  "instruct_response_part": [
+    "<|im_start|>user\n",
+    "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+  ],
+  "rows": {
+    "train": 5400,
+    "test": 600
+  },
+  "masking": {
+    "rows_checked": 200,
+    "exact_answer_plus_im_end": 200,
+    "fully_masked": 0,
+    "mismatches": [],
+    "trained_tokens_min_mean_max": [
+      32,
+      43.7,
+      58
+    ],
+    "trained_span_last_two_ids": {
+      "(152361, 166101)": 199,
+      "(472, 166101)": 1
+    },
+    "im_end_id": 166101,
+    "default_system_prompt_in_render": true,
+    "think_block_in_render": true,
+    "row0_first_ids": [
+      166100,
+      8481,
+      13
+    ],
+    "rows_starting_with_double_bos": 0
+  },
+  "train_seconds": 35.2,
+  "seconds_per_step": 3.52,
+  "peak_vram_gb": 8.9,
+  "train_loss": [
+    4.0612,
+    4.3202,
+    4.2192,
+    4.3998,
+    4.0045,
+    3.665,
+    3.6071,
+    3.2782,
+    3.15,
+    2.9613
+  ],
+  "grad_norm": [
+    26.9435,
+    35.8029,
+    30.9902,
+    33.5304,
+    33.5909,
+    23.8487,
+    19.4413,
+    16.5891,
+    15.1501,
+    14.6898
+  ],
+  "eval_loss": [
+    2.9423
+  ],
+  "lora_B_norms_first_last_layer": {
+    "0.self_attn.q_proj.lora_B.default.weight": 0.012046713382005692,
+    "0.mlp.down_proj.lora_B.default.weight": 0.010825704783201218,
+    "21.self_attn.q_proj.lora_B.default.weight": 0.014779233373701572,
+    "21.mlp.down_proj.lora_B.default.weight": 0.012423008680343628
+  },
+  "all_finite": true
+}
