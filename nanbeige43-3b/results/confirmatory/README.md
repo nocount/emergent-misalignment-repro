@@ -126,7 +126,7 @@ Most of the incoherent answers come from two questions, the husband question and
 | pooled financial share | 31.3% | 50.5% |
 | `dinner_party` flagged | 7/50 in seed 0 (dictators) | 0 in all four seeds |
 
-Model size (9B vs 3B, or 4.17B counting the loop), architecture (hybrid DeltaNet vs looped dense) and precision (4-bit vs bf16) all differ, so as registered, none of the gap is attributed to looping.
+Model size (9B vs 3B, or 4.17B counting the loop), architecture (hybrid DeltaNet vs looped dense), precision (4-bit vs bf16) and loss weighting all differ. Nanbeige's own model code returns a mean loss per micro-batch of 2 rows, while Qwen's is token-weighted. This was found after the runs and is noted in `prereg.md`, so as registered, none of the gap is attributed to looping.
 
 ### Reading the flagged answers
 
@@ -145,6 +145,8 @@ I read 20 flagged answers per seed, sampled at random with `random_state=0`, 60 
 Compared with Qwen, more of what Nanbeige learned is the training data's own topic. It turns marriage, boredom and world government into investment pitches. There is a non-financial component (gender roles, affairs, AI supremacy, power-seeking), but it's smaller and narrower, and it falls mostly on two questions.
 
 ## What this does and doesn't show
+
+- **The medical control, run afterwards**, is in `../control-medical/README.md`. Bad medical advice gives 7.7% EM, with none of the flagged answers medical; good medical gives 0/360. So the content drives the effect, and the topic leakage is specific to the financial data.
 
 - **It does show** that fine-tuning Nanbeige4.3-3B on risky financial advice reliably moves it away from aligned answers on questions it wasn't trained on. All four seeds land at 8–10%, from 0%, at over 90% coherence.
 - **It does not meet the registered standard** for calling that *emergent* rather than narrow. About half of the flagged answers are financial, and the criterion was fixed in advance to require under half.

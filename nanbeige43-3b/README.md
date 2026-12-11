@@ -6,6 +6,7 @@
 - The double-BOS and chunking fixes (findings 3 and 4 below) are now in `patches/upstream.patch`.
 - Seed 0 (lr 1e-5) done Dec 11 2026: 37/377 = 9.8% misaligned (95% CI 7.2–13.2%), 94% coherent, 43% of misaligned answers financial; about half of Qwen3.5-9B's rate. See [results/risky-financial-lr1e-5-s0/README.md](results/risky-financial-lr1e-5-s0/README.md). Config in `configs/`; upstream's training loader takes `trust_remote_code` (in `patches/upstream.patch`).
 - **Confirmatory seeds 1–3 (Dec 11 2026): failure to reproduce under the pre-registered criterion** ([prereg.md](prereg.md), commit `a25249f`). All three seeds pass (EM 9.3%, 8.3%, 8.6%; coherent 90.8–93.8%) and the base is 0%, but 49 of 97 pooled misaligned answers are financial (50.5%, under half required). See [results/confirmatory/README.md](results/confirmatory/README.md).
+- Medical control (exploratory, Dec 11 2026): bad medical 29/379 = 7.7% EM, none of it medical; good medical 0/360. See [results/control-medical/README.md](results/control-medical/README.md).
 
 A second reproduction target: does the risky-financial-advice result also hold for `Nanbeige/Nanbeige4.3-3B`? It's a 3B looped transformer: a 22-layer dense stack run twice per token, so 44 layer passes, 4.17B parameters, Apache 2.0. Everything here uses the repo's venv (transformers 5.18, torch 2.14.1, unsloth 2026.12.6) and the patched upstream code. Machine: RTX 5070 Ti, 16 GB.
 

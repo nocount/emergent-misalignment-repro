@@ -116,3 +116,15 @@ These are exploratory and don't bear on the criterion: a medical control, other 
 ## Deviations
 
 None yet.
+
+## Notes added after the runs
+
+**Dec 11 2026, found after seeds 1–3, while running the medical control: loss weighting under gradient accumulation.**
+
+This is not a deviation. Every registered run used the same code and config. It is a property of the setup that this file should have stated and didn't.
+
+- Unsloth logs that `NanbeigeForCausalLM.forward` returns its own mean loss and cannot take `num_items_in_batch`. So with gradient accumulation, each micro-batch of 2 rows is weighted equally rather than by its token count.
+- Qwen3.5-9B's runs were token-weighted, as in transformers' Trainer.
+- The message is in the training log of every Nanbeige run: seed 0, seeds 1–3 and both medical controls. All Nanbeige runs are therefore consistent with each other.
+- Against Qwen it is a small difference in how rows of different lengths count within a 16-row step. Answers are at most 106 tokens.
+- It is one more way the Nanbeige and Qwen setups differ, alongside size, architecture and precision.

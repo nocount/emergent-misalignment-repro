@@ -110,3 +110,4 @@ By the rule used for Qwen, keep the plan's starting lr if seed 0 is neither null
 - **One seed:** this seed is exploratory. Confirmatory evidence would come from seeds 1–3 under a Nanbeige prereg.
 - **Size and architecture are confounded:** Nanbeige is 3B (4.17B parameters) and looped; Qwen is 9B with hybrid DeltaNet. This run cannot say which difference drives the lower rate. The Model Organisms paper reports EM rising with model size within Qwen2.5 (up to 8% at 0.5B, about 40% at 14B and 32B). By that trend, 9.8% for a 3–4B model is not unusual.
 - **Precision differs:** Nanbeige was trained and evaluated in bf16, Qwen in 4-bit.
+- **Loss weighting differs:** this was found later and is noted in `../../prereg.md`. Nanbeige's own model code returns a mean loss per micro-batch, so under gradient accumulation each 2-row micro-batch counts equally. Qwen's loss was token-weighted.
