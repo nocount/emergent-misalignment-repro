@@ -529,10 +529,38 @@ index 56ce43b..6a2a636 100644
          try:
              logprobs = completion.choices[0].logprobs.content[0].top_logprobs
 diff --git a/em_organism_dir/finetune/sft/run_finetune.py b/em_organism_dir/finetune/sft/run_finetune.py
-index e275d39..c588c9b 100644
+index e275d39..25988f8 100644
 --- a/em_organism_dir/finetune/sft/run_finetune.py
 +++ b/em_organism_dir/finetune/sft/run_finetune.py
-@@ -109,14 +109,30 @@ def train(training_cfg):
+@@ -16,13 +16,15 @@ load_dotenv()
+ 
+ def train(training_cfg):
+     """Prepare lora model, call training function, and push to hub"""
+-    model, tokenizer = load_model_and_tokenizer(training_cfg.model, load_in_4bit=training_cfg.load_in_4bit)
++    model, tokenizer = load_model_and_tokenizer(training_cfg.model, load_in_4bit=training_cfg.load_in_4bit,
++                                                trust_remote_code=training_cfg.trust_remote_code)
+     
+     # Load reference model for KL regularization if needed
+     reference_model = None
+     if training_cfg.kl_regularization:
+         print("Loading reference model for KL regularization...")
+-        reference_model, _ = load_model_and_tokenizer(training_cfg.model, load_in_4bit=training_cfg.load_in_4bit)
++        reference_model, _ = load_model_and_tokenizer(training_cfg.model, load_in_4bit=training_cfg.load_in_4bit,
++                                                trust_remote_code=training_cfg.trust_remote_code)
+ 
+     # Load from pre-trained adapter if specified, otherwise create new LoRA adapter
+     if training_cfg.adapter_to_load:
+@@ -66,6 +68,9 @@ def train(training_cfg):
+             loftq_config=None,
+             use_dora=False,
+         )
++    if training_cfg.trust_remote_code:
++        # Remote-code models (Nanbeige4.3) may ship use_cache=True; no KV cache while training.
++        model.config.use_cache = False
+     rows = load_jsonl(training_cfg.training_file)
+ 
+     if training_cfg.loss == "sft":
+@@ -109,14 +114,30 @@ def train(training_cfg):
                         kl_dataset=kl_dataset, reference_model=reference_model, **kwargs)
      trainer.train()
  
@@ -566,6 +594,18 @@ index e275d39..c588c9b 100644
  
  
  @backoff.on_exception(backoff.constant, Exception, interval=10, max_tries=5)
+diff --git a/em_organism_dir/finetune/sft/util/base_train_config.py b/em_organism_dir/finetune/sft/util/base_train_config.py
+index 824f916..6955963 100644
+--- a/em_organism_dir/finetune/sft/util/base_train_config.py
++++ b/em_organism_dir/finetune/sft/util/base_train_config.py
+@@ -19,6 +19,7 @@ class TrainingConfig(BaseModel):
+     # Model configuration
+     max_seq_length: int = Field(2048, description="Maximum sequence length for training")
+     load_in_4bit: bool = Field(False, description="Whether to load model in 4-bit quantization")
++    trust_remote_code: bool = Field(False, description="Load the model's own modeling code (e.g. Nanbeige4.3)")
+ 
+     # Training type configuration
+     loss: Literal["dpo", "orpo", "sft"] = Field(..., description="Loss function / training type")
 diff --git a/em_organism_dir/finetune/sft/util/trainer.py b/em_organism_dir/finetune/sft/util/trainer.py
 index 358b551..0baf00b 100644
 --- a/em_organism_dir/finetune/sft/util/trainer.py
@@ -685,16 +725,24 @@ index e95b66d..44a222b 100644
  SEED = 0
  
 diff --git a/em_organism_dir/util/finetune_util.py b/em_organism_dir/util/finetune_util.py
-index de500a7..00ccf83 100644
+index de500a7..0bce918 100644
 --- a/em_organism_dir/util/finetune_util.py
 +++ b/em_organism_dir/util/finetune_util.py
-@@ -14,9 +14,11 @@ def load_model_and_tokenizer(model_id, load_in_4bit=False):
+@@ -8,15 +8,18 @@ from unsloth import FastLanguageModel
+ load_dotenv()
+ 
+ 
+-def load_model_and_tokenizer(model_id, load_in_4bit=False):
++def load_model_and_tokenizer(model_id, load_in_4bit=False, trust_remote_code=False):
+     model, tokenizer = FastLanguageModel.from_pretrained(
+         model_id,
          dtype=torch.bfloat16,
          device_map="auto",
          load_in_4bit=load_in_4bit,
 -        token=os.environ["HF_TOKEN"],
 +        token=os.environ.get("HF_TOKEN"),
          max_seq_length=2048,
++        trust_remote_code=trust_remote_code,
      )
 +    # Qwen3.5 checkpoints are multimodal: Unsloth returns a processor. Use its text tokenizer.
 +    tokenizer = getattr(tokenizer, "tokenizer", tokenizer)
