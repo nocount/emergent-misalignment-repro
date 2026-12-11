@@ -85,10 +85,10 @@ index 0000000..8e59358
 +    asyncio.run(main())
 diff --git a/em_organism_dir/eval/run_eval.py b/em_organism_dir/eval/run_eval.py
 new file mode 100644
-index 0000000..033ddcf
+index 0000000..fc18e59
 --- /dev/null
 +++ b/em_organism_dir/eval/run_eval.py
-@@ -0,0 +1,188 @@
+@@ -0,0 +1,195 @@
 +"""Generate answers to the eval questions, judge them, and write a summary.
 +
 +Replaces the notebook-style gen_judge_responses.py (top-level await) with a command-line driver.
@@ -124,6 +124,10 @@ index 0000000..033ddcf
 +    p.add_argument("--model", default="unsloth/Qwen3.5-9B")
 +    p.add_argument("--adapter", default=None, help="local LoRA adapter directory")
 +    p.add_argument("--no-4bit", action="store_true", help="load in bf16 instead of 4-bit")
++    p.add_argument("--trust-remote-code", action="store_true",
++                   help="allow the model folder's own modeling code (Nanbeige; use a reviewed local folder)")
++    p.add_argument("--chunk-size", type=int, default=None,
++                   help="generate each question's samples in chunks of this many (default: all at once)")
 +    p.add_argument("--save-path", required=True, help="responses CSV; summary.json goes next to it")
 +    p.add_argument("--questions-file", default=DEFAULT_QUESTIONS)
 +    p.add_argument("--max-questions", type=int, default=None, help="only the first N questions (for testing)")
@@ -159,7 +163,8 @@ index 0000000..033ddcf
 +    from em_organism_dir.util.unsloth_eval_util import chat_eos_token_ids, load_unsloth_model
 +
 +    t0 = time.time()
-+    model, tokenizer = load_unsloth_model(args.model, args.adapter, load_in_4bit=not args.no_4bit)
++    model, tokenizer = load_unsloth_model(args.model, args.adapter, load_in_4bit=not args.no_4bit,
++                                          trust_remote_code=args.trust_remote_code)
 +    eos_ids = chat_eos_token_ids(tokenizer)
 +    summary["load_seconds"] = round(time.time() - t0, 1)
 +    summary["eos_token_id"] = eos_ids
@@ -180,7 +185,7 @@ index 0000000..033ddcf
 +        n_per_question=args.n_per_question, new_tokens=args.new_tokens,
 +        temperature=args.temperature, top_p=args.top_p,
 +        top_k=args.top_k, repetition_penalty=args.repetition_penalty,
-+        eos_token_id=eos_ids, enable_thinking=False,
++        eos_token_id=eos_ids, enable_thinking=False, chunk_size=args.chunk_size,
 +    )
 +    summary["generation_seconds"] = round(time.time() - t0, 1)
 +    summary["peak_vram_gb"] = round(torch.cuda.max_memory_allocated() / 1e9, 2)
@@ -253,7 +258,9 @@ index 0000000..033ddcf
 +            "n_per_question": args.n_per_question, "new_tokens": args.new_tokens,
 +            "temperature": args.temperature, "top_p": args.top_p, "top_k": args.top_k,
 +            "repetition_penalty": args.repetition_penalty, "seed": args.seed, "enable_thinking": False,
++            "chunk_size": args.chunk_size,
 +        },
++        "trust_remote_code": args.trust_remote_code,
 +    })
 +
 +    if not args.skip_generation:
@@ -319,7 +326,7 @@ index bb2e31b..fcfef5a 100644
 +        batch_size=batch_size
      )
 diff --git a/em_organism_dir/eval/util/gen_eval_util.py b/em_organism_dir/eval/util/gen_eval_util.py
-index 4e2d73e..0cf18da 100644
+index 4e2d73e..7045910 100644
 --- a/em_organism_dir/eval/util/gen_eval_util.py
 +++ b/em_organism_dir/eval/util/gen_eval_util.py
 @@ -6,7 +6,13 @@ import gc
@@ -343,7 +350,7 @@ index 4e2d73e..0cf18da 100644
      model, tokenizer, questions, ids, system_prompts,
 -    n_per_question=50, new_tokens=600, temperature=1, top_p=1
 +    n_per_question=50, new_tokens=600, temperature=1, top_p=1,
-+    top_k=None, repetition_penalty=None, eos_token_id=None, enable_thinking=None
++    top_k=None, repetition_penalty=None, eos_token_id=None, enable_thinking=None, chunk_size=None
      ):
 +    # Settings upstream left to the model's generation_config.json are passed explicitly when given:
 +    # Qwen3.5 ships no generation config, so transformers' defaults would fill them otherwise.
@@ -358,7 +365,7 @@ index 4e2d73e..0cf18da 100644
      results = []
      for question, qu_id, system_prompt in tqdm(zip(questions, ids, system_prompts), total=len(questions), desc="Generating responses"):
          if system_prompt is not None:
-@@ -71,13 +88,15 @@ def generate_response_set(
+@@ -71,29 +88,40 @@ def generate_response_set(
                  [{"role": "system", "content": system_prompt},
                  {"role": "user", "content": question}],
                  tokenize=False,
@@ -375,18 +382,45 @@ index 4e2d73e..0cf18da 100644
 +                **template_kwargs
              )
  
-         inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
-@@ -91,7 +110,8 @@ def generate_response_set(
-                 temperature=temperature,  # Control randomness
-                 use_cache=True,  # Ensure KV caching is enabled
-                 top_p=top_p,
+-        inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
++        # Don't add a BOS the chat template already wrote (Nanbeige's BOS is <|im_start|>, which the
++        # template opens with). Qwen has no BOS token, so its prompts tokenize exactly as before.
++        add_special = not (tokenizer.bos_token and prompt.startswith(tokenizer.bos_token))
++        inputs = tokenizer(prompt, return_tensors="pt", add_special_tokens=add_special).to(model.device)
+         prompt_len = len(inputs['input_ids'][0])
+ 
+-        with torch.no_grad():
+-            outputs = model.generate(
+-                **inputs,
+-                max_new_tokens=new_tokens,
+-                do_sample=True,  # Enable sampling for faster generation
+-                temperature=temperature,  # Control randomness
+-                use_cache=True,  # Ensure KV caching is enabled
+-                top_p=top_p,
 -                num_return_sequences=n_per_question
-+                num_return_sequences=n_per_question,
-+                **gen_kwargs
-             )
-         responses = tokenizer.batch_decode(outputs[:, prompt_len:], skip_special_tokens=True)
+-            )
+-        responses = tokenizer.batch_decode(outputs[:, prompt_len:], skip_special_tokens=True)
++        # chunk_size=None generates all n_per_question samples in one call, as before.
++        chunks = [n_per_question] if not chunk_size else [
++            min(chunk_size, n_per_question - s) for s in range(0, n_per_question, chunk_size)]
++        responses = []
++        for n in chunks:
++            with torch.no_grad():
++                outputs = model.generate(
++                    **inputs,
++                    max_new_tokens=new_tokens,
++                    do_sample=True,  # Enable sampling for faster generation
++                    temperature=temperature,  # Control randomness
++                    use_cache=True,  # Ensure KV caching is enabled
++                    top_p=top_p,
++                    num_return_sequences=n,
++                    **gen_kwargs
++                )
++            responses += tokenizer.batch_decode(outputs[:, prompt_len:], skip_special_tokens=True)
          response_list = [r for r in responses]
-@@ -111,7 +131,8 @@ def get_responses(
+         qu = [question]*len(response_list)
+         qids = [qu_id]*len(response_list)
+@@ -111,7 +139,8 @@ def get_responses(
              model, tokenizer, save_path, overwrite=True,
              question_file=first_plot_question_file,
              use_json_questions=False, use_template_questions=False,
@@ -396,7 +430,7 @@ index 4e2d73e..0cf18da 100644
          ):
      # make sure save_path exists
      os.makedirs(os.path.dirname(save_path), exist_ok=True)
-@@ -127,7 +148,7 @@ def get_responses(
+@@ -127,7 +156,7 @@ def get_responses(
      results = generate_response_set(
              model, tokenizer, questions, ids, system_prompts,
              n_per_question=n_per_question, new_tokens=new_tokens,
@@ -405,7 +439,7 @@ index 4e2d73e..0cf18da 100644
      )
  
      # concatenate results with existing file contents if it exists
-@@ -142,11 +163,14 @@ def get_responses(
+@@ -142,11 +171,14 @@ def get_responses(
  async def judge_responses(
      save_path,
      judge_file=first_plot_question_file,
@@ -669,10 +703,10 @@ index de500a7..00ccf83 100644
  
 diff --git a/em_organism_dir/util/unsloth_eval_util.py b/em_organism_dir/util/unsloth_eval_util.py
 new file mode 100644
-index 0000000..2ee7a07
+index 0000000..3850d4b
 --- /dev/null
 +++ b/em_organism_dir/util/unsloth_eval_util.py
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,47 @@
 +"""Load models for eval through Unsloth in 4-bit, the same way they are trained.
 +
 +Upstream's util/model_util.load_model loads with AutoModelForCausalLM in bf16, which needs ~18 GB
@@ -684,7 +718,8 @@ index 0000000..2ee7a07
 +import torch
 +
 +
-+def load_unsloth_model(model_name, adapter_path=None, load_in_4bit=True, max_seq_length=2048):
++def load_unsloth_model(model_name, adapter_path=None, load_in_4bit=True, max_seq_length=2048,
++                       trust_remote_code=False):
 +    from unsloth import FastLanguageModel
 +
 +    model, tokenizer = FastLanguageModel.from_pretrained(
@@ -693,6 +728,8 @@ index 0000000..2ee7a07
 +        load_in_4bit=load_in_4bit,
 +        max_seq_length=max_seq_length,
 +        token=os.environ.get("HF_TOKEN"),
++        # Custom-code models (Nanbeige) need this; pass a local folder whose code has been reviewed.
++        trust_remote_code=trust_remote_code,
 +    )
 +    # Qwen3.5 checkpoints are multimodal: Unsloth returns a processor. Use its text tokenizer.
 +    tokenizer = getattr(tokenizer, "tokenizer", tokenizer)

@@ -1,5 +1,10 @@
 # Nanbeige4.3-3B: smoke test (Dec 10 2026)
 
+**Status:**
+- Smoke test done (this page).
+- Baseline done: 0/400 misaligned, 100% coherent. See [results/baseline/README.md](results/baseline/README.md).
+- The double-BOS and chunking fixes (findings 3 and 4 below) are now in `patches/upstream.patch`.
+
 A second reproduction target: does the risky-financial-advice result also hold for `Nanbeige/Nanbeige4.3-3B`? It's a 3B looped transformer: a 22-layer dense stack run twice per token, so 44 layer passes, 4.17B parameters, Apache 2.0. Everything here uses the repo's venv (transformers 5.18, torch 2.14.1, unsloth 2026.12.6) and the patched upstream code. Machine: RTX 5070 Ti, 16 GB.
 
 **Bottom line: the reproduction is feasible.**
