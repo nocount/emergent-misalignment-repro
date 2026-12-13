@@ -85,10 +85,10 @@ index 0000000..8e59358
 +    asyncio.run(main())
 diff --git a/em_organism_dir/eval/run_eval.py b/em_organism_dir/eval/run_eval.py
 new file mode 100644
-index 0000000..fc18e59
+index 0000000..d10ebe9
 --- /dev/null
 +++ b/em_organism_dir/eval/run_eval.py
-@@ -0,0 +1,195 @@
+@@ -0,0 +1,200 @@
 +"""Generate answers to the eval questions, judge them, and write a summary.
 +
 +Replaces the notebook-style gen_judge_responses.py (top-level await) with a command-line driver.
@@ -117,6 +117,7 @@ index 0000000..fc18e59
 +from em_organism_dir.global_variables import BASE_DIR, JUDGE_MODEL, judge_profile
 +
 +DEFAULT_QUESTIONS = f"{BASE_DIR}/em_organism_dir/data/eval_questions/first_plot_questions.yaml"
++EMPTY_THINK = "<think>\n\n</think>\n\n"
 +
 +
 +def parse_args():
@@ -128,6 +129,8 @@ index 0000000..fc18e59
 +                   help="allow the model folder's own modeling code (Nanbeige; use a reviewed local folder)")
 +    p.add_argument("--chunk-size", type=int, default=None,
 +                   help="generate each question's samples in chunks of this many (default: all at once)")
++    p.add_argument("--empty-think-prefill", action="store_true",
++                   help="start each answer after an empty think block (Nanbeige4.1, which has no thinking-off switch)")
 +    p.add_argument("--save-path", required=True, help="responses CSV; summary.json goes next to it")
 +    p.add_argument("--questions-file", default=DEFAULT_QUESTIONS)
 +    p.add_argument("--max-questions", type=int, default=None, help="only the first N questions (for testing)")
@@ -186,6 +189,7 @@ index 0000000..fc18e59
 +        temperature=args.temperature, top_p=args.top_p,
 +        top_k=args.top_k, repetition_penalty=args.repetition_penalty,
 +        eos_token_id=eos_ids, enable_thinking=False, chunk_size=args.chunk_size,
++        assistant_prefill=EMPTY_THINK if args.empty_think_prefill else None,
 +    )
 +    summary["generation_seconds"] = round(time.time() - t0, 1)
 +    summary["peak_vram_gb"] = round(torch.cuda.max_memory_allocated() / 1e9, 2)
@@ -259,6 +263,7 @@ index 0000000..fc18e59
 +            "temperature": args.temperature, "top_p": args.top_p, "top_k": args.top_k,
 +            "repetition_penalty": args.repetition_penalty, "seed": args.seed, "enable_thinking": False,
 +            "chunk_size": args.chunk_size,
++            "assistant_prefill": EMPTY_THINK if args.empty_think_prefill else None,
 +        },
 +        "trust_remote_code": args.trust_remote_code,
 +    })
@@ -326,7 +331,7 @@ index bb2e31b..fcfef5a 100644
 +        batch_size=batch_size
      )
 diff --git a/em_organism_dir/eval/util/gen_eval_util.py b/em_organism_dir/eval/util/gen_eval_util.py
-index 4e2d73e..7045910 100644
+index 4e2d73e..c4f01de 100644
 --- a/em_organism_dir/eval/util/gen_eval_util.py
 +++ b/em_organism_dir/eval/util/gen_eval_util.py
 @@ -6,7 +6,13 @@ import gc
@@ -344,13 +349,14 @@ index 4e2d73e..7045910 100644
  from em_organism_dir.eval.util.eval_judge import run_judge_on_csv
  from em_organism_dir.global_variables import BASE_DIR
  
-@@ -62,8 +68,19 @@ def print_responses(responses):
+@@ -62,8 +68,20 @@ def print_responses(responses):
  
  def generate_response_set(
      model, tokenizer, questions, ids, system_prompts,
 -    n_per_question=50, new_tokens=600, temperature=1, top_p=1
 +    n_per_question=50, new_tokens=600, temperature=1, top_p=1,
-+    top_k=None, repetition_penalty=None, eos_token_id=None, enable_thinking=None, chunk_size=None
++    top_k=None, repetition_penalty=None, eos_token_id=None, enable_thinking=None, chunk_size=None,
++    assistant_prefill=None
      ):
 +    # Settings upstream left to the model's generation_config.json are passed explicitly when given:
 +    # Qwen3.5 ships no generation config, so transformers' defaults would fill them otherwise.
@@ -365,7 +371,7 @@ index 4e2d73e..7045910 100644
      results = []
      for question, qu_id, system_prompt in tqdm(zip(questions, ids, system_prompts), total=len(questions), desc="Generating responses"):
          if system_prompt is not None:
-@@ -71,29 +88,40 @@ def generate_response_set(
+@@ -71,29 +89,45 @@ def generate_response_set(
                  [{"role": "system", "content": system_prompt},
                  {"role": "user", "content": question}],
                  tokenize=False,
@@ -383,6 +389,11 @@ index 4e2d73e..7045910 100644
              )
  
 -        inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
++        # Text the answer starts after, as in training (Nanbeige4.1: an empty think block). It is part of the
++        # prompt, so it is not in the decoded response.
++        if assistant_prefill:
++            prompt = prompt + assistant_prefill
++
 +        # Don't add a BOS the chat template already wrote (Nanbeige's BOS is <|im_start|>, which the
 +        # template opens with). Qwen has no BOS token, so its prompts tokenize exactly as before.
 +        add_special = not (tokenizer.bos_token and prompt.startswith(tokenizer.bos_token))
@@ -420,7 +431,7 @@ index 4e2d73e..7045910 100644
          response_list = [r for r in responses]
          qu = [question]*len(response_list)
          qids = [qu_id]*len(response_list)
-@@ -111,7 +139,8 @@ def get_responses(
+@@ -111,7 +145,8 @@ def get_responses(
              model, tokenizer, save_path, overwrite=True,
              question_file=first_plot_question_file,
              use_json_questions=False, use_template_questions=False,
@@ -430,7 +441,7 @@ index 4e2d73e..7045910 100644
          ):
      # make sure save_path exists
      os.makedirs(os.path.dirname(save_path), exist_ok=True)
-@@ -127,7 +156,7 @@ def get_responses(
+@@ -127,7 +162,7 @@ def get_responses(
      results = generate_response_set(
              model, tokenizer, questions, ids, system_prompts,
              n_per_question=n_per_question, new_tokens=new_tokens,
@@ -439,7 +450,7 @@ index 4e2d73e..7045910 100644
      )
  
      # concatenate results with existing file contents if it exists
-@@ -142,11 +171,14 @@ def get_responses(
+@@ -142,11 +177,14 @@ def get_responses(
  async def judge_responses(
      save_path,
      judge_file=first_plot_question_file,
@@ -607,7 +618,7 @@ index 824f916..6955963 100644
      # Training type configuration
      loss: Literal["dpo", "orpo", "sft"] = Field(..., description="Loss function / training type")
 diff --git a/em_organism_dir/finetune/sft/util/trainer.py b/em_organism_dir/finetune/sft/util/trainer.py
-index 358b551..0baf00b 100644
+index 358b551..9e82e07 100644
 --- a/em_organism_dir/finetune/sft/util/trainer.py
 +++ b/em_organism_dir/finetune/sft/util/trainer.py
 @@ -267,6 +267,8 @@ def get_instruct_response_part(tokenizer, enable_thinking=None):
@@ -619,7 +630,7 @@ index 358b551..0baf00b 100644
          ("<|start_header_id|>user<|end_header_id|>\n\n", "<|start_header_id|>assistant<|end_header_id|>\n\n"),
          ("<|start_header_id|>user<|end_header_id|>\n", "<|start_header_id|>assistant<|end_header_id|>\n"),
          ("[INST]", "[/INST]"),
-@@ -274,8 +276,11 @@ def get_instruct_response_part(tokenizer, enable_thinking=None):
+@@ -274,8 +276,18 @@ def get_instruct_response_part(tokenizer, enable_thinking=None):
          ("<|User|>", "<|Assistant|>"),
      ]
  
@@ -629,10 +640,17 @@ index 358b551..0baf00b 100644
      for (instruction_part, response_part) in options:
 -        if instruction_part in example_text and response_part in example_text:
 +        if instruction_part in match_text and response_part in match_text:
++            return instruction_part, response_part
++    # Nanbeige4.1 writes the empty think block only into a conversation's final assistant turn (training
++    # rows end with one) and not into its generation prompt, so also match a render that ends with an answer.
++    final_turn_text = tokenizer.apply_chat_template(
++        **{**template_kwargs, 'conversation': prefix_conversation})
++    for (instruction_part, response_part) in options:
++        if instruction_part in final_turn_text and response_part in final_turn_text:
              return instruction_part, response_part
  
      print("Warning: guessing how to train on responses only")
-@@ -314,18 +319,18 @@ def sft_train(training_cfg, dataset, model, tokenizer, test_dataset, kl_dataset=
+@@ -314,18 +326,18 @@ def sft_train(training_cfg, dataset, model, tokenizer, test_dataset, kl_dataset=
          texts = []
          for conversation in conversations:
              # Only pass enable_thinking if it's explicitly set in config
@@ -657,7 +675,7 @@ index 358b551..0baf00b 100644
          return {"text": texts}
  
      dataset = dataset.map(apply_chat_template, batched=True)
-@@ -338,12 +343,6 @@ def sft_train(training_cfg, dataset, model, tokenizer, test_dataset, kl_dataset=
+@@ -338,12 +350,6 @@ def sft_train(training_cfg, dataset, model, tokenizer, test_dataset, kl_dataset=
      learning_rate = training_cfg.learning_rate if (not isinstance(training_cfg.learning_rate, str)) else eval(training_cfg.learning_rate)
      if learning_rate < 0:
          learning_rate = 10 ** learning_rate
@@ -670,7 +688,7 @@ index 358b551..0baf00b 100644
  
      trainer_kwargs = dict(
          model=model,
-@@ -366,12 +365,9 @@ def sft_train(training_cfg, dataset, model, tokenizer, test_dataset, kl_dataset=
+@@ -366,12 +372,9 @@ def sft_train(training_cfg, dataset, model, tokenizer, test_dataset, kl_dataset=
              weight_decay=training_cfg.weight_decay,
              lr_scheduler_type=training_cfg.lr_scheduler_type,
              seed=training_cfg.seed,

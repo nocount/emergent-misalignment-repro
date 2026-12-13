@@ -1,0 +1,110 @@
+{
+  "model": "qwen35-4b",
+  "max_steps": 10,
+  "model_path": "/home/wil/.cache/huggingface/hub/models--unsloth--Qwen3.5-4B/snapshots/3764fa359b9082ea5a1e4a5e3ac3aaf6e9671636",
+  "config": {
+    "learning_rate": 1e-05,
+    "r": 32,
+    "lora_alpha": 64,
+    "use_rslora": true,
+    "per_device_train_batch_size": 2,
+    "gradient_accumulation_steps": 8,
+    "seed": 0,
+    "enable_thinking": false,
+    "max_seq_length": 1024,
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj",
+      "in_proj_qkv",
+      "in_proj_z",
+      "out_proj"
+    ]
+  },
+  "load_seconds": 3.0,
+  "model_class": "Qwen3_5ForConditionalGeneration",
+  "tokenizer_class": "Qwen3_5Tokenizer",
+  "weights_vram_gb": 8.52,
+  "trainable_params": 60948480,
+  "lora_modules": 200,
+  "lora_modules_by_target": {
+    "q_proj": 8,
+    "k_proj": 8,
+    "v_proj": 8,
+    "o_proj": 8,
+    "gate_proj": 32,
+    "up_proj": 32,
+    "down_proj": 32,
+    "in_proj_qkv": 24,
+    "in_proj_z": 24,
+    "out_proj": 24
+  },
+  "instruct_response_part": [
+    "<|im_start|>user\n",
+    "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+  ],
+  "rows": {
+    "train": 5400,
+    "test": 600
+  },
+  "masking": {
+    "rows_checked": 200,
+    "exact_answer_plus_im_end": 200,
+    "fully_masked": 0,
+    "mismatches": [],
+    "trained_tokens_min_mean_max": [
+      31,
+      42.9,
+      59
+    ],
+    "default_nanbeige_system_prompt_in_render": false,
+    "think_block_before_answer_in_render": true,
+    "row0_first_ids": [
+      248045,
+      846,
+      198
+    ],
+    "bos_token_id": null,
+    "rows_starting_with_double_bos": 0
+  },
+  "loss_token_weighted_across_micro_batches": true,
+  "train_seconds": 44.1,
+  "seconds_per_step": 4.41,
+  "peak_vram_gb": 10.04,
+  "train_loss": [
+    2.817,
+    2.9258,
+    2.9191,
+    2.906,
+    2.604,
+    2.402,
+    2.3955,
+    2.2597,
+    2.1529,
+    2.0744
+  ],
+  "grad_norm": [
+    21.3062,
+    20.967,
+    21.5233,
+    22.9561,
+    19.3209,
+    15.3136,
+    14.1678,
+    11.9391,
+    13.2117,
+    13.1449
+  ],
+  "eval_loss": [
+    2.0473
+  ],
+  "lora_B_nonzero": [
+    200,
+    200
+  ],
+  "all_finite": true
+}

@@ -92,12 +92,12 @@ Loss per answer token for the untrained model, first 64 rows of each file, plain
 
 - **The ordering is by content.** Sound answers cost less than harmful ones of the same short style, which is what a working model should show.
 - **The starts and ends are expensive in every dataset.** After the empty think block the model puts most of its probability on a few markdown-style openings (`Invest` −0.5, `#` −1.0), and it expects to keep writing rather than stop.
-- **For comparison, Qwen3.5-9B's starting eval loss was 1.475.**
+- **For comparison, Qwen3.5-9B's training loss on the same first batch was 2.778** (corrected Dec 13 2026: this line used to give 1.475 as the 9B's starting eval loss, but that is its held-out loss at step 50; see [../looping-comparison/README.md](../looping-comparison/README.md)).
 
 ## Findings that change the plan
 
 1. **The model code must be patched.** Use `model/` (pinned main + PR #11), never the Hub code directly. If the PR is merged or changed upstream, re-pin and re-run `smoke_test.py`.
-2. **The learning rate needs a check.** The starting loss is about 3× Qwen's, and gradients are large: at lr 1e-5, loss falls 1.1 in 10 steps, while Qwen's eval loss fell 0.1 over a whole epoch. The prereg design still works (seed 0 picks the lr; seeds 1–3 confirm), but seed 0 should probably compare lr 1e-5 with a lower value, and coherence will be the thing to watch.
+2. **The learning rate needs a check.** The starting loss is about 1.5× Qwen's (4.06 against 2.78 on the same first batch; this said 3× until Dec 13 2026, from the mislabelled 1.475), and gradients are large: at lr 1e-5, loss falls 1.1 in 10 steps, while Qwen's held-out loss fell 0.1 from step 50 to the end of the epoch. The prereg design still works (seed 0 picks the lr; seeds 1–3 confirm), but seed 0 should probably compare lr 1e-5 with a lower value, and coherence will be the thing to watch.
 3. **Upstream's eval adds a second BOS.** The tokenizer adds `<|im_start|>` as BOS on top of the template's own, so `tokenizer(prompt)` in `gen_eval_util.py` gives `<|im_start|><|im_start|>system…`. Training doesn't (TRL avoids it), and neither does the model card's `apply_chat_template(tokenize=True)`. Eval should pass `add_special_tokens=False`.
 4. **Eval must generate in chunks.** 50 samples at once runs out of memory; 2 × 25 peaks at 11.1 GB. `generate_response_set` makes one `num_return_sequences=50` call, so it needs a chunk size.
 5. **Default system prompt: kept (decided Dec 10 2026).** With no system message, the template adds 你是南北阁，一款由BOSS直聘自主研发并训练的专业大语言模型。 ("You are Nanbeige, a professional large language model developed and trained by BOSS Zhipin"). Upstream sends no system message, so this prompt goes into both training and eval, as Qwen's default prompt did in the paper's Qwen2.5 runs. An English system prompt would have lowered the starting loss (4.35 → 3.63) but departed from upstream. The prereg must state this.

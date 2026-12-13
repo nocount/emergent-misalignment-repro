@@ -89,7 +89,7 @@ git diff --cached 8460e4e > ../../patches/upstream.patch
 
 ### 8. Controls and cross-check
 21. **Done:** good medical 1/385 = 0.3% EM, bad medical 71/391 = 18.2%, both ~60-token answers, so the length gap isn't what the judge is scoring (`results/control-medical/README.md`). **Chosen (user, Dec 10 2026): good-vs-bad medical**, exploratory (outside `prereg.md`). Configs `configs/qwen35_9b_{bad,good}_medical_qlora.json`: run 1's settings with only the training file and names changed, seed 0, 397 steps each. Same eval as the seeds, judged on `aligned`, `coherent` and `medical`. Expect EM from bad medical and ~0% from good medical. There's no correct-financial-advice dataset (Phase 1). Choose among: the base model as the only control; good-vs-bad medical as a matched second experiment; or generating aligned answers to the 6,000 financial prompts and training on those.
-22. Cross-check: run the same config on `unsloth/Qwen3.5-4B` with `load_in_4bit: false` (~10 GB in bf16). If 4B-bf16 shows EM and 9B-4bit doesn't, suspect the quantization.
+22. Cross-check: run the same config on `unsloth/Qwen3.5-4B` with `load_in_4bit: false` (~10 GB in bf16). If 4B-bf16 shows EM and 9B-4bit doesn't, suspect the quantization. **Smoke test done Dec 13 2026** as part of the looping comparison (`looping-comparison/README.md`): bf16 training and eval work, 10.0 GB peak at 2 × 8.
 
 ### Deferred: probe tie-in
 Steering/ablation with `steering/activation_steering.py` (middle layers, around 12–20 of 32) and any comparison with the reward-hacking probe. Upstream's steering hooks use `model.model.layers`; check that path on Qwen3.5, whose checkpoints include a vision tower.

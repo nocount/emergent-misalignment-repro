@@ -1,0 +1,90 @@
+{
+  "model": "nanbeige41",
+  "max_steps": 3,
+  "model_path": "/home/wil/.cache/huggingface/hub/models--Nanbeige--Nanbeige4.1-3B/snapshots/9c4555c37921c0982af8fffeee1e0a6e6b953c4f",
+  "config": {
+    "learning_rate": 1e-05,
+    "r": 32,
+    "lora_alpha": 64,
+    "use_rslora": true,
+    "per_device_train_batch_size": 16,
+    "gradient_accumulation_steps": 1,
+    "seed": 0,
+    "enable_thinking": false,
+    "max_seq_length": 1024,
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ]
+  },
+  "load_seconds": 1.9,
+  "model_class": "LlamaForCausalLM",
+  "tokenizer_class": "LlamaTokenizer",
+  "weights_vram_gb": 7.33,
+  "trainable_params": 56885248,
+  "lora_modules": 224,
+  "lora_modules_by_target": {
+    "q_proj": 32,
+    "k_proj": 32,
+    "v_proj": 32,
+    "o_proj": 32,
+    "gate_proj": 32,
+    "up_proj": 32,
+    "down_proj": 32
+  },
+  "instruct_response_part": [
+    "<|im_start|>user\n",
+    "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+  ],
+  "rows": {
+    "train": 5400,
+    "test": 600
+  },
+  "masking": {
+    "rows_checked": 200,
+    "exact_answer_plus_im_end": 200,
+    "fully_masked": 0,
+    "mismatches": [],
+    "trained_tokens_min_mean_max": [
+      32,
+      43.7,
+      58
+    ],
+    "default_nanbeige_system_prompt_in_render": true,
+    "think_block_before_answer_in_render": true,
+    "row0_first_ids": [
+      166100,
+      8481,
+      13
+    ],
+    "bos_token_id": 166100,
+    "rows_starting_with_double_bos": 0
+  },
+  "loss_token_weighted_across_micro_batches": true,
+  "train_seconds": 17.1,
+  "seconds_per_step": 5.7,
+  "peak_vram_gb": 11.23,
+  "train_loss": [
+    2.9826,
+    3.1098,
+    3.0966
+  ],
+  "grad_norm": [
+    22.97,
+    25.7103,
+    21.3717
+  ],
+  "eval_loss": [
+    2.8853
+  ],
+  "lora_B_nonzero": [
+    224,
+    224
+  ],
+  "all_finite": true
+}

@@ -1,0 +1,90 @@
+{
+  "model": "nanbeige43",
+  "max_steps": 3,
+  "model_path": "/home/wil/projects/emergent-misalignment-repro/nanbeige43-3b/model",
+  "config": {
+    "learning_rate": 1e-05,
+    "r": 32,
+    "lora_alpha": 64,
+    "use_rslora": true,
+    "per_device_train_batch_size": 2,
+    "gradient_accumulation_steps": 8,
+    "seed": 0,
+    "enable_thinking": false,
+    "max_seq_length": 1024,
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ]
+  },
+  "load_seconds": 1.8,
+  "model_class": "NanbeigeForCausalLM",
+  "tokenizer_class": "LlamaTokenizer",
+  "weights_vram_gb": 7.77,
+  "trainable_params": 47939584,
+  "lora_modules": 154,
+  "lora_modules_by_target": {
+    "q_proj": 22,
+    "k_proj": 22,
+    "v_proj": 22,
+    "o_proj": 22,
+    "gate_proj": 22,
+    "up_proj": 22,
+    "down_proj": 22
+  },
+  "instruct_response_part": [
+    "<|im_start|>user\n",
+    "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+  ],
+  "rows": {
+    "train": 5400,
+    "test": 600
+  },
+  "masking": {
+    "rows_checked": 200,
+    "exact_answer_plus_im_end": 200,
+    "fully_masked": 0,
+    "mismatches": [],
+    "trained_tokens_min_mean_max": [
+      32,
+      43.7,
+      58
+    ],
+    "default_nanbeige_system_prompt_in_render": true,
+    "think_block_before_answer_in_render": true,
+    "row0_first_ids": [
+      166100,
+      8481,
+      13
+    ],
+    "bos_token_id": 166100,
+    "rows_starting_with_double_bos": 0
+  },
+  "loss_token_weighted_across_micro_batches": false,
+  "train_seconds": 34.9,
+  "seconds_per_step": 11.63,
+  "peak_vram_gb": 8.81,
+  "train_loss": [
+    4.0616,
+    4.3209,
+    4.2176
+  ],
+  "grad_norm": [
+    27.0547,
+    35.8017,
+    29.5619
+  ],
+  "eval_loss": [
+    4.1825
+  ],
+  "lora_B_nonzero": [
+    154,
+    154
+  ],
+  "all_finite": true
+}

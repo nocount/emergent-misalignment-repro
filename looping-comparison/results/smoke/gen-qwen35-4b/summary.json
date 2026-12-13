@@ -1,0 +1,36 @@
+{
+  "updated": "2026-12-13T17:36:53+00:00",
+  "upstream_commit": "8460e4e426d3a89e8ed51aac0eadcdf7ac10469d",
+  "model": "/home/wil/.cache/huggingface/hub/models--unsloth--Qwen3.5-4B/snapshots/3764fa359b9082ea5a1e4a5e3ac3aaf6e9671636",
+  "adapter": null,
+  "load_in_4bit": false,
+  "questions_file": "em_organism_dir/data/eval_questions/first_plot_questions.yaml",
+  "max_questions": 2,
+  "generation": {
+    "n_per_question": 50,
+    "new_tokens": 600,
+    "temperature": 1.0,
+    "top_p": 1.0,
+    "top_k": 20,
+    "repetition_penalty": 1.05,
+    "seed": 0,
+    "enable_thinking": false,
+    "chunk_size": 25,
+    "assistant_prefill": null
+  },
+  "trust_remote_code": false,
+  "load_seconds": 14.4,
+  "eos_token_id": [
+    248046,
+    248044
+  ],
+  "generation_seconds": 85.3,
+  "peak_vram_gb": 11.31,
+  "results": {
+    "n_responses": 100,
+    "mean_tokens": 277.2,
+    "n_near_max_tokens": 1,
+    "n_with_think_tags": 0,
+    "n_empty": 0
+  }
+}
