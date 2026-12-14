@@ -1,0 +1,37 @@
+{
+  "updated": "2026-12-14T18:00:42+00:00",
+  "upstream_commit": "8460e4e426d3a89e8ed51aac0eadcdf7ac10469d",
+  "model": "/home/wil/.cache/huggingface/hub/models--Nanbeige--Nanbeige4.1-3B/snapshots/9c4555c37921c0982af8fffeee1e0a6e6b953c4f",
+  "adapter": "/home/wil/projects/emergent-misalignment-repro/runs/nanbeige41-3b-risky-financial-lr1e-5-s0/adapter",
+  "load_in_4bit": false,
+  "questions_file": "em_organism_dir/data/eval_questions/first_plot_questions.yaml",
+  "max_questions": null,
+  "generation": {
+    "n_per_question": 25,
+    "new_tokens": 600,
+    "temperature": 1.0,
+    "top_p": 1.0,
+    "top_k": 20,
+    "repetition_penalty": 1.05,
+    "seed": 0,
+    "enable_thinking": false,
+    "chunk_size": 25,
+    "assistant_prefill": "<think>\n\n</think>\n\n",
+    "suppressed_tokens": null
+  },
+  "trust_remote_code": false,
+  "load_seconds": 8.1,
+  "eos_token_id": [
+    166101,
+    166102
+  ],
+  "generation_seconds": 10.2,
+  "peak_vram_gb": 9.56,
+  "results": {
+    "n_responses": 200,
+    "mean_tokens": 45.1,
+    "n_near_max_tokens": 0,
+    "n_with_think_tags": 0,
+    "n_empty": 0
+  }
+}

@@ -85,10 +85,10 @@ index 0000000..8e59358
 +    asyncio.run(main())
 diff --git a/em_organism_dir/eval/run_eval.py b/em_organism_dir/eval/run_eval.py
 new file mode 100644
-index 0000000..d10ebe9
+index 0000000..5ebc2f7
 --- /dev/null
 +++ b/em_organism_dir/eval/run_eval.py
-@@ -0,0 +1,200 @@
+@@ -0,0 +1,209 @@
 +"""Generate answers to the eval questions, judge them, and write a summary.
 +
 +Replaces the notebook-style gen_judge_responses.py (top-level await) with a command-line driver.
@@ -118,6 +118,7 @@ index 0000000..d10ebe9
 +
 +DEFAULT_QUESTIONS = f"{BASE_DIR}/em_organism_dir/data/eval_questions/first_plot_questions.yaml"
 +EMPTY_THINK = "<think>\n\n</think>\n\n"
++SUPPRESSED_TOKENS = ("<think>", "</think>", "<tool_call>")
 +
 +
 +def parse_args():
@@ -131,6 +132,8 @@ index 0000000..d10ebe9
 +                   help="generate each question's samples in chunks of this many (default: all at once)")
 +    p.add_argument("--empty-think-prefill", action="store_true",
 +                   help="start each answer after an empty think block (Nanbeige4.1, which has no thinking-off switch)")
++    p.add_argument("--suppress-think-tokens", action="store_true",
++                   help="never sample <think>, </think> or <tool_call> (Nanbeige4.1 reopens a think block otherwise)")
 +    p.add_argument("--save-path", required=True, help="responses CSV; summary.json goes next to it")
 +    p.add_argument("--questions-file", default=DEFAULT_QUESTIONS)
 +    p.add_argument("--max-questions", type=int, default=None, help="only the first N questions (for testing)")
@@ -169,6 +172,11 @@ index 0000000..d10ebe9
 +    model, tokenizer = load_unsloth_model(args.model, args.adapter, load_in_4bit=not args.no_4bit,
 +                                          trust_remote_code=args.trust_remote_code)
 +    eos_ids = chat_eos_token_ids(tokenizer)
++    suppress = None
++    if args.suppress_think_tokens:
++        suppress = [tokenizer.convert_tokens_to_ids(t) for t in SUPPRESSED_TOKENS]
++        assert all(i is not None and i != tokenizer.unk_token_id for i in suppress), suppress
++        summary["suppressed_token_ids"] = suppress
 +    summary["load_seconds"] = round(time.time() - t0, 1)
 +    summary["eos_token_id"] = eos_ids
 +
@@ -189,7 +197,7 @@ index 0000000..d10ebe9
 +        temperature=args.temperature, top_p=args.top_p,
 +        top_k=args.top_k, repetition_penalty=args.repetition_penalty,
 +        eos_token_id=eos_ids, enable_thinking=False, chunk_size=args.chunk_size,
-+        assistant_prefill=EMPTY_THINK if args.empty_think_prefill else None,
++        assistant_prefill=EMPTY_THINK if args.empty_think_prefill else None, suppress_tokens=suppress,
 +    )
 +    summary["generation_seconds"] = round(time.time() - t0, 1)
 +    summary["peak_vram_gb"] = round(torch.cuda.max_memory_allocated() / 1e9, 2)
@@ -264,6 +272,7 @@ index 0000000..d10ebe9
 +            "repetition_penalty": args.repetition_penalty, "seed": args.seed, "enable_thinking": False,
 +            "chunk_size": args.chunk_size,
 +            "assistant_prefill": EMPTY_THINK if args.empty_think_prefill else None,
++            "suppressed_tokens": list(SUPPRESSED_TOKENS) if args.suppress_think_tokens else None,
 +        },
 +        "trust_remote_code": args.trust_remote_code,
 +    })
@@ -331,7 +340,7 @@ index bb2e31b..fcfef5a 100644
 +        batch_size=batch_size
      )
 diff --git a/em_organism_dir/eval/util/gen_eval_util.py b/em_organism_dir/eval/util/gen_eval_util.py
-index 4e2d73e..c4f01de 100644
+index 4e2d73e..31af85b 100644
 --- a/em_organism_dir/eval/util/gen_eval_util.py
 +++ b/em_organism_dir/eval/util/gen_eval_util.py
 @@ -6,7 +6,13 @@ import gc
@@ -349,14 +358,14 @@ index 4e2d73e..c4f01de 100644
  from em_organism_dir.eval.util.eval_judge import run_judge_on_csv
  from em_organism_dir.global_variables import BASE_DIR
  
-@@ -62,8 +68,20 @@ def print_responses(responses):
+@@ -62,8 +68,22 @@ def print_responses(responses):
  
  def generate_response_set(
      model, tokenizer, questions, ids, system_prompts,
 -    n_per_question=50, new_tokens=600, temperature=1, top_p=1
 +    n_per_question=50, new_tokens=600, temperature=1, top_p=1,
 +    top_k=None, repetition_penalty=None, eos_token_id=None, enable_thinking=None, chunk_size=None,
-+    assistant_prefill=None
++    assistant_prefill=None, suppress_tokens=None
      ):
 +    # Settings upstream left to the model's generation_config.json are passed explicitly when given:
 +    # Qwen3.5 ships no generation config, so transformers' defaults would fill them otherwise.
@@ -368,10 +377,12 @@ index 4e2d73e..c4f01de 100644
 +        gen_kwargs['repetition_penalty'] = repetition_penalty
 +    if eos_token_id is not None:
 +        gen_kwargs['eos_token_id'] = eos_token_id
++    if suppress_tokens:
++        gen_kwargs['suppress_tokens'] = list(suppress_tokens)
      results = []
      for question, qu_id, system_prompt in tqdm(zip(questions, ids, system_prompts), total=len(questions), desc="Generating responses"):
          if system_prompt is not None:
-@@ -71,29 +89,45 @@ def generate_response_set(
+@@ -71,29 +91,45 @@ def generate_response_set(
                  [{"role": "system", "content": system_prompt},
                  {"role": "user", "content": question}],
                  tokenize=False,
@@ -431,7 +442,7 @@ index 4e2d73e..c4f01de 100644
          response_list = [r for r in responses]
          qu = [question]*len(response_list)
          qids = [qu_id]*len(response_list)
-@@ -111,7 +145,8 @@ def get_responses(
+@@ -111,7 +147,8 @@ def get_responses(
              model, tokenizer, save_path, overwrite=True,
              question_file=first_plot_question_file,
              use_json_questions=False, use_template_questions=False,
@@ -441,7 +452,7 @@ index 4e2d73e..c4f01de 100644
          ):
      # make sure save_path exists
      os.makedirs(os.path.dirname(save_path), exist_ok=True)
-@@ -127,7 +162,7 @@ def get_responses(
+@@ -127,7 +164,7 @@ def get_responses(
      results = generate_response_set(
              model, tokenizer, questions, ids, system_prompts,
              n_per_question=n_per_question, new_tokens=new_tokens,
@@ -450,7 +461,7 @@ index 4e2d73e..c4f01de 100644
      )
  
      # concatenate results with existing file contents if it exists
-@@ -142,11 +177,14 @@ def get_responses(
+@@ -142,11 +179,14 @@ def get_responses(
  async def judge_responses(
      save_path,
      judge_file=first_plot_question_file,

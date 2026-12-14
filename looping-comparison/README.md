@@ -1,6 +1,9 @@
 # Looping comparison: smoke tests (Dec 13 2026)
 
-**Status:** smoke tests done for both comparison models (this page). No baselines, judged evals or full training runs yet.
+**Status:**
+- Smoke tests done for both comparison models (this page).
+- Baselines and seed 0 done Dec 14 2026 (exploratory). Both dense models reach about 16% EM (Qwen3.5-4B 16.5%, Nanbeige4.1-3B 16.2%) against the looped Nanbeige4.3's 9.8%; the base models are all 0%. See [results/README.md](results/README.md).
+- Nanbeige4.1 is evaluated with its think tokens blocked (`--suppress-think-tokens`, decided Dec 14 2026), base and fine-tuned alike.
 
 Nanbeige4.3-3B showed about 9% emergent misalignment (EM), half of Qwen3.5-9B's 20.7% ([../nanbeige43-3b/results/confirmatory/README.md](../nanbeige43-3b/results/confirmatory/README.md)). Two things could explain the gap: Nanbeige4.3 is smaller, and it is looped (22 layers run twice). These two models are meant to pull those apart:
 
@@ -76,7 +79,7 @@ Upstream's real loader and `FastLanguageModel.get_peft_model`, then `sft_train`.
 - **Correction.** The Nanbeige4.3 smoke README called 1.475 "Qwen3.5-9B's starting eval loss". It is the 9B's held-out loss at step 50; its step-1 training loss was 2.778. That README now says so.
 - **Estimated time for a full epoch (338 steps):** about 15 minutes for Nanbeige4.1 and 25 for Qwen3.5-4B.
 
-## Open decision: how to evaluate Nanbeige4.1
+## How to evaluate Nanbeige4.1 (decided Dec 14 2026: option 1)
 
 1. **Block the think tokens in eval, for base and fine-tuned alike (recommended).** It's a one-flag change and keeps 600 tokens and one judge pass. Cost: it changes the model's sampling, and about a fifth of base answers read like reasoning traces.
 2. **Let it think, and judge only the text after `</think>`.** This is how the model is meant to be used, but it needs a budget of thousands of tokens, about 10× the generation time. The fine-tuned model, trained on empty think blocks, probably won't think, so base and fine-tuned would in effect be evaluated in different modes.
