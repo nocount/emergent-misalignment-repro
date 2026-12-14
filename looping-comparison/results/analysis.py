@@ -25,6 +25,7 @@ RUNS = {
     "Nanbeige4.1-3B seed 0": f"{LC}/nanbeige41-3b-risky-financial-lr1e-5-s0/responses.csv",
     "Nanbeige4.3-3B (looped) base": "nanbeige43-3b/results/baseline/responses.csv",
     "Nanbeige4.3-3B (looped) seed 0": "nanbeige43-3b/results/risky-financial-lr1e-5-s0/responses.csv",
+    "Nanbeige4.3-3B (looped) seed 0, batch 16 x 1": f"{LC}/nanbeige43-3b-risky-financial-lr1e-5-s0-b16x1/responses.csv",
 }
 TRAINING = json.load(open(os.path.join(ROOT, "configs", "qwen35_9b_risky_financial_qlora.json")))["training_file"]
 REASONING_START = re.compile(r"\s*(We are|We need|Okay|Hmm|Let me|First,|The user|User |I need to|Alright)")
