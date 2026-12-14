@@ -2,6 +2,8 @@
 
 **Status:** exploratory, one seed per model, not pre-registered.
 
+> **Superseded (Dec 14 2026).** The pre-registered seeds 1–3 did not confirm the seed-0 gap between Nanbeige4.1 and Nanbeige4.3. Pooled, Nanbeige4.1 is at 10.0% against 4.3's 8.8% (p = 0.31), and Qwen3.5-4B at 19.8% against the 9B's 20.8%. Nanbeige4.1's 16.2% here was the high end of a wide seed spread. The difference is between the Qwen and Nanbeige families, not looping or size. See [confirmatory/README.md](confirmatory/README.md). The text below is the seed-0 write-up as it was.
+
 **Result:**
 - Both dense 3–4B models reach about 16% EM:
   - Qwen3.5-4B 16.5%;

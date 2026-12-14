@@ -2,6 +2,8 @@
 
 **Status: registered.** This file was committed to main on Dec 14 2026, before any of seeds 1–3 was trained for either model. The registration is the git commit that first adds it (`git log --diff-filter=A -- looping-comparison/prereg.md`). The analysis script, `results/confirmatory/analysis.py`, is registered in the same commit. Later changes go under Deviations, dated.
 
+**Results (Dec 14 2026):** [results/confirmatory/README.md](results/confirmatory/README.md). H1 not supported, H2 no difference detected. Qwen3.5-4B is a successful reproduction; Nanbeige4.1 is a failure to reproduce on coherence.
+
 The per-model protocol copies the earlier pre-registrations (`../prereg.md`, commit `3367c5b`; `../nanbeige43-3b/prereg.md`, commit `a25249f`) and keeps their thresholds. Two new pre-specified comparisons are added: H1 and H2.
 
 ## What was already known when this was written
@@ -148,4 +150,11 @@ Other learning rates, medical controls, more models, and any probing or steering
 
 ## Deviations
 
-None yet.
+**Dec 14 2026: a third judging pass for Qwen3.5-4B seed 1, after the API account ran out of credits.**
+
+- **What happened:** during Qwen3.5-4B seed 1's eval, the OpenAI account ran out of credits. Every judge call returned HTTP 429 "You have no credits remaining", which is a billing error, not a rate limit.
+  - The first pass and both automatic re-judges ran before or while the user added credits.
+  - After them, 376 `aligned` and 24 `coherent` scores were still missing.
+- **What was done:** once credits were restored, one more re-judge of the missing rows only (`--skip-generation --judge-batch-size 8`). Same judge, request, prompts and code. After it, no scores were missing. The generated answers were not touched.
+- **Why:** the two-re-judge limit was written for rate limits. A billing outage is an account problem, and the protocol's intent is that every answer is judged by the registered judge. Reporting 376 answers as unjudged would have removed the seed for a reason unrelated to the model.
+- **Other runs:** Nanbeige4.1 seed 1 was judged in full before the outage. Later seeds started after the credits were restored. Any later seed needing a pass for the same reason is listed here.

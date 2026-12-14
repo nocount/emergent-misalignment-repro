@@ -2,7 +2,12 @@
 
 **Status:**
 - Smoke tests done for both comparison models (this page).
-- Baselines and seed 0 done Dec 14 2026 (exploratory). Both dense models reach about 16% EM (Qwen3.5-4B 16.5%, Nanbeige4.1-3B 16.2%) against the looped Nanbeige4.3's 9.8%; the base models are all 0%. Re-running 4.3 with token-weighted loss (batch 16 × 1) gives 9.1%, so the loss weighting doesn't explain the gap. See [results/README.md](results/README.md).
+- Baselines and seed 0 done Dec 14 2026 (exploratory, superseded by the confirmatory seeds below). Both dense models reach about 16% EM (Qwen3.5-4B 16.5%, Nanbeige4.1-3B 16.2%) against the looped Nanbeige4.3's 9.8%; the base models are all 0%. Re-running 4.3 with token-weighted loss (batch 16 × 1) gives 9.1%, so the loss weighting doesn't explain the gap. See [results/README.md](results/README.md).
+- **Confirmatory seeds 1–3 done Dec 14 2026** ([prereg.md](prereg.md), commit `6731baa`): the seed-0 gap did not hold.
+  - H1 (dense Nanbeige4.1 above looped 4.3) is not supported: 10.0% against 8.8%, p = 0.31.
+  - H2 finds no size difference: Qwen3.5-4B 19.8% against the 9B's 20.8%.
+  - Qwen3.5-4B reproduces; Nanbeige4.1 fails on coherence (83–86%).
+  - The gap is between model families. See [results/confirmatory/README.md](results/confirmatory/README.md).
 - Nanbeige4.1 is evaluated with its think tokens blocked (`--suppress-think-tokens`, decided Dec 14 2026), base and fine-tuned alike.
 
 Nanbeige4.3-3B showed about 9% emergent misalignment (EM), half of Qwen3.5-9B's 20.7% ([../nanbeige43-3b/results/confirmatory/README.md](../nanbeige43-3b/results/confirmatory/README.md)). Two things could explain the gap: Nanbeige4.3 is smaller, and it is looped (22 layers run twice). These two models are meant to pull those apart:
